@@ -721,8 +721,9 @@ def cmd_nbreg(s: "Session", args: str) -> None:
     _log(s, pr, res)
     # alpha at the boundary (very negative ln alpha): the likelihood is flat in ln alpha and Stata
     # ends with the Poisson coefficients and missing standard errors for /lnalpha and alpha (compat
-    # 0602, svy: nbreg). Threshold VERIFY
-    boundary = float(res.b[-1]) < -20
+    # 0602, svy: nbreg, where the search stops at -19.6 or lower depending on the platform).
+    # At ln delta = -15.89 Stata still reports a standard error (compat 1918). Threshold VERIFY
+    boundary = float(res.b[-1]) < -18
     if boundary:
         res.b[:kx] = resp.b
         H = np.array(fun(res.b, 2)[2], dtype=float)     # Hessian at the new point

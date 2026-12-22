@@ -139,7 +139,7 @@ def run_opendta(dofile: Path, outdir: Path, setup: str = "") -> Path:
     return outdir / (dofile.stem + ".log")
 
 
-_LIMIT = re.compile(r"^(ignore\(/(.*?)/\)|skip\(/(.*?)/\)|tolerance\(([0-9.eE+-]+)\))\s*")
+_LIMIT = re.compile(r"^(ignore\(/(.*?)/\)|skip\(/(.*?)/\)|tolerance\(([0-9.eE+-]+)\)|values\(/(.*?)/\))\s*")
 
 
 @dataclass
@@ -147,15 +147,17 @@ class Known:
     """A known difference: the reason and, optionally, its limits. ignore(/REGEX/) drops the
     lines matching REGEX from both logs; skip(/REGEX/) drops, from both logs, the whole output of
     the commands whose `. command` line matches REGEX; tolerance(REL) accepts numbers that differ
-    by at most REL relative to the larger of |a|, |b| and 1. With limits, the rest of the log must
-    still be equal, so layout regressions are still caught."""
+    by at most REL relative to the larger of |a|, |b| and 1; values(/REGEX/) accepts any numbers
+    (and their spacing) inside what REGEX matches, for random draws. With limits, the
+    rest of the log must still be equal, so layout regressions are still caught."""
     why: str
     ignore: re.Pattern | None = None
     tol: float | None = None
     skip: re.Pattern | None = None
+    values: re.Pattern | None = None
 
     def limited(self) -> bool:
-        return self.ignore is not None or self.tol is not None or self.skip is not None
+        return any(x is not None for x in (self.ignore, self.tol, self.skip, self.values))
 
     def filtered(self, lines: list[str]) -> list[str]:
         if self.skip is not None:
@@ -168,6 +170,8 @@ class Known:
             lines = out
         if self.ignore is not None:
             lines = [x for x in lines if not self.ignore.search(x)]
+        if self.values is not None:
+            lines = [self.values.sub(lambda m: " ".join(_NUM.sub("#", m[0]).split()), x) for x in lines]
         return lines
 
     def accepts(self, a: list[str], b: list[str]) -> bool:
@@ -193,7 +197,7 @@ def _within(a: str, b: str, tol: float) -> bool:
 
 def _known_differences() -> dict[str, Known]:
     """compat/known_differences.txt: cases that may differ, with the reason. The reason may
-    start with ignore(/REGEX/) and/or tolerance(REL) (see Known)."""
+    start with ignore(/REGEX/), skip(/REGEX/), values(/REGEX/) and/or tolerance(REL) (see Known)."""
     path = COMPAT / "known_differences.txt"
     out: dict[str, Known] = {}
     if path.exists():
@@ -209,6 +213,8 @@ def _known_differences() -> dict[str, Known]:
                         k.ignore = re.compile(m.group(2))
                     elif m.group(3) is not None:
                         k.skip = re.compile(m.group(3))
+                    elif m.group(5) is not None:
+                        k.values = re.compile(m.group(5))
                     else:
                         k.tol = float(m.group(4))
                     k.why = k.why[m.end():]

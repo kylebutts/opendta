@@ -85,3 +85,53 @@ mi extract 2, clear""")
     assert np.all(ds.get("bmi").data < 8.9e307) and np.all(ds.get("smoke").data < 8.9e307)
     assert np.allclose(ds.get("bmi2").data, ds.get("bmi").data.astype(np.float32) ** 2, rtol=1e-5)
     assert set(np.unique(ds.get("smoke").data)) <= {0.0, 1.0}
+
+
+def test_mi_estimate_fmi_rvi_and_model_test():
+    """[MI] mi estimate, Methods and formulas: small-sample FMI, average RVI by the trace and the
+    F test under equal FMI."""
+    s, _ = _run("mi impute regress bmi = age female y, add(5) rseed(1234)\nmi estimate: regress y bmi female")
+    W, B, df = s.e["W_mi"].data, s.e["B_mi"].data, s.e["df_mi"].data.ravel()
+    lam = lambda u: (u + 1) / (u + 3)
+    fmi = 1 - lam(df) / lam(197) * np.diag(W) / np.diag(s.e["V"].data)
+    assert np.allclose(s.e["fmi_mi"].data.ravel(), fmi)
+    assert np.isclose(s.e["rvi_avg_mi"], 1.2 * np.trace(B @ np.linalg.inv(W)) / 3)
+    b, Ws = s.e["b"].data.ravel()[:2], W[:2, :2]
+    r = 1.2 * np.trace(B[:2, :2] @ np.linalg.inv(Ws)) / 2
+    assert np.isclose(s.e["F_mi"], b @ np.linalg.solve(Ws, b) / 2 / (1 + r))
+
+
+def test_mi_degrees_of_freedom():
+    from opendta.estimation.mi_estimate import _df_barnard_rubin, _df_equal_fmi
+    # compat 1201: the RVI that gives Stata's smallest DF (105.09, complete DF 197) also gives its
+    # largest FMI (.1289)
+    r = 0.13808335
+    df = _df_barnard_rubin(r, 5, 197)
+    assert np.isclose(df, 105.09, atol=5e-3)
+    assert np.isclose(1 - (df + 1) / (df + 3) * 200 / 198 / (1 + r), .1289, atol=5e-5)
+    # Reiter (2007) tends to Li, Raghunathan and Rubin (1991) as the complete DF grow
+    assert np.isclose(_df_equal_fmi(.3, 2, 5, 1e9), _df_equal_fmi(.3, 2, 5, None), rtol=1e-6)
+    assert _df_equal_fmi(.3, 2, 5, 197) < _df_equal_fmi(.3, 2, 5, None)
+    # k(M-1) <= 4: (k+1)/2 times the DF of Barnard and Rubin; with k = 1, exactly those
+    assert _df_equal_fmi(.3, 1, 5, 197) == _df_barnard_rubin(.3, 5, 197)
+
+
+def test_chained_header():
+    s, out = _run("mi impute chained (regress) bmi (logit) smoke = age female y, add(5) rseed(99)")
+    # compat 1201
+    assert """
+Conditional models:
+             smoke: logit smoke bmi age female y
+               bmi: regress bmi i.smoke age female y
+
+Performing chained iterations ...
+
+""" in out
+    assert """
+Initialization: monotone                     Iterations =       50
+                                                burn-in =       10
+
+               bmi: linear regression
+             smoke: logistic regression
+""" in out
+    assert s.data.get("smoke").vtype == "byte" and s.data.get("bmi").vtype == "float"

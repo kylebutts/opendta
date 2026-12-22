@@ -333,7 +333,7 @@ def cmd_describe(s: "Session", args: str) -> None:
         src = f"Contains data from {ds.filename}" if ds.filename and not using_file else "Contains data"
         out.write(src + "\n", "text")
         label = ds.label
-        ts = getattr(ds, "timestamp", "").strip() if ds.filename else ""
+        ts = getattr(ds, "timestamp", "").strip()
         out.write(f"  obs:{ds.nobs:>14,}" + (" " * 26 + (ts if using_file else label) if (ts if using_file else label) else "") + "\n", "text")
         out.write(f" vars:{ds.nvars:>14,}" + (" " * 26 + ts if ts and not using_file else "") + "\n", "text")
         dta_notes = " " * 26 + "(_dta has notes)" if ds.chars.get("_dta", {}).get("note0") else ""

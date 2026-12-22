@@ -5,6 +5,7 @@ import pytest
 from scipy import stats as st
 
 from opendta.commands.nptests import _royston, _sk_z
+from opendta.core.basestats import shapiro_wilk
 
 DATA = """clear
 set seed 801
@@ -36,7 +37,8 @@ def test_kwallis_matches_scipy(run):
     run("kwallis y, by(g)")
     y, g = _col(run, "y"), _col(run, "g")
     H = st.kruskal(*[y[g == k] for k in range(3)]).statistic
-    assert run.session.r["chi2_adj"] == pytest.approx(H, rel=1e-10)
+    # Stata adds the terms in float (compat 0801)
+    assert run.session.r["chi2_adj"] == pytest.approx(H, abs=1e-4)
     assert run.session.r["df"] == 2
 
 
@@ -66,6 +68,38 @@ def test_swilk_royston_manual_example():
     assert round(V, 3) == pytest.approx(3.335, abs=0.002)
     assert round(z, 3) == pytest.approx(2.627, abs=0.002)
     assert p == pytest.approx(0.0043, abs=0.0001)
+
+
+def test_swilk_without_ties_matches_scipy():
+    rng = np.random.default_rng(3)
+    for n in (4, 5, 6, 11, 12, 80):
+        x = rng.gamma(2.0, size=n)
+        # Stata's coefficients are floats, hence the tolerance
+        assert shapiro_wilk(x) == pytest.approx(st.shapiro(x).statistic, abs=1e-7)
+
+
+def test_swilk_ties(run):
+    # peso of compat 0801: r(W) of Stata 14, all digits
+    run("clear\nset obs 74\ngen mpg = 12 + mod(_n*7, 30) + (mod(_n, 4) == 0)*mod(_n, 9)\n"
+        "gen peso = 2000 + 20*mpg + mod(_n*17, 300)\nswilk mpg peso")
+    assert run.session.r["W"] == pytest.approx(.9744919259328209, rel=1e-14)
+    run("swilk mpg, noties")
+    assert run.session.r["W"] == pytest.approx(st.shapiro(_col(run, "mpg")).statistic, abs=1e-7)
+    # few observations and ties in one tail: finite
+    assert 0 < shapiro_wilk(np.array([1., 1., 3., 4.])) <= 1
+    assert 0 < shapiro_wilk(np.array([1., 2., 2., 4.])) <= 1
+    run("gen one = 1\nswilk one\nreturn list")
+    assert run.session.r["W"] == 1 and run.eval("missing(r(z))") == 1
+
+
+def test_immediate_layout(run):
+    # compat 0801: no r(level) in the old syntax of cii and no column heading in ttesti
+    lines = run("cii 100 30, wilson").splitlines()
+    k = next(i for i, ln in enumerate(lines) if "Wilson" in ln)
+    assert len(lines[k]) == len(lines[k + 1]) == 77
+    run("cii 166 19509 4379")
+    assert list(run.session.r) == ["N", "mean", "se", "lb", "ub"]
+    assert "\n         |     Obs" in run("ttesti 24 62.6 15.8 75")
 
 
 def test_sktest_components_match_scipy():

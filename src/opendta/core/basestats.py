@@ -876,6 +876,43 @@ def robvar(x: np.ndarray, g: np.ndarray) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# swilk: Shapiro and Wilk (1965), with the coefficients of Royston's algorithm AS R94 (1995)
+# ---------------------------------------------------------------------------
+
+def shapiro_wilk(x: np.ndarray, ties: bool = True) -> float:
+    """W, the squared correlation of the data with the AS R94 coefficients. With ties, the normal
+    scores come from the average ranks of the tied values; scores and coefficients are rounded to
+    float, which reproduces every digit of r(W) in compat 0801. VERIFY: samples below 12 and
+    ties=False (compat 2009)."""
+    def single(a: np.ndarray) -> np.ndarray:
+        return a.astype(np.float32).astype(float)
+
+    xs = np.sort(np.asarray(x, dtype=float))
+    n = len(xs)
+    d = xs - xs.mean()
+    if not d.any():
+        return 1.0
+    i = st.rankdata(xs) if ties else np.arange(1, n + 1)
+    m = single(st.norm.ppf((i - 0.375) / (n + 0.25)))
+    ssm, r = m @ m, 1 / math.sqrt(n)
+    tail = [np.polyval([-2.706056, 4.434685, -2.071190, -0.147981, 0.221157, 0], r)]
+    if n > 5:
+        tail.append(np.polyval([-3.582633, 5.682633, -1.752461, -0.293762, 0.042981, 0], r))
+    k = len(tail)
+    top = m[::-1][:k]
+    ends = np.array(tail) + top / math.sqrt(ssm)
+    den = ssm - 2 * top @ top
+    scale = (1 - 2 * ends @ ends) / den if abs(den) > 1e-9 else 0.0
+    if scale < 0:   # few observations and ties in one tail. VERIFY: compat 2009
+        return shapiro_wilk(x, ties=False)
+    a = m * math.sqrt(scale)
+    a[:k], a[n - k:] = -ends, ends[::-1]
+    a = single(a)
+    a -= a.mean()
+    return float((a @ d) ** 2 / ((a @ a) * (d @ d)))
+
+
+# ---------------------------------------------------------------------------
 # sfrancia: Shapiro and Francia (1972), with Royston's (1993) normalizing transformation
 # ---------------------------------------------------------------------------
 

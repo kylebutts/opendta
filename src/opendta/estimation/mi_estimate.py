@@ -23,6 +23,33 @@ st = lazy("scipy.stats")
 SYS = M.SYSMISS
 
 
+def _df_barnard_rubin(r, Mn: int, nu_c: float | None):
+    """Degrees of freedom for a relative variance increase r > 0: Rubin's in large samples, with the
+    small-sample correction of Barnard and Rubin (1999) when nu_c is given."""
+    df = (Mn - 1) * (1 + 1 / r) ** 2
+    if nu_c is None:
+        return df
+    return 1 / (1 / df + (nu_c + 3) * (1 + r) / (nu_c * (nu_c + 1)))
+
+
+def _df_equal_fmi(r: float, k: int, Mn: int, nu_c: float | None) -> float:
+    """Denominator degrees of freedom of the equal-FMI F test of k coefficients ([MI] mi estimate,
+    Methods and formulas): Li, Raghunathan and Rubin (1991) or, with nu_c, Reiter (2007)."""
+    t = k * (Mn - 1)
+    if t <= 4:
+        return (k + 1) * _df_barnard_rubin(r, Mn, nu_c) / 2
+    if nu_c is None:
+        return 4 + (t - 4) * (1 + (1 - 2 / t) / r) ** 2
+    a = r * t / (t - 2)
+    v = (nu_c + 1) / (nu_c + 3) * nu_c
+    c1, c2 = v - 2 * (1 + a), v - 4 * (1 + a)
+    z = 1 / c2 + (a ** 2 * c1 / ((1 + a) ** 2 * c2)
+                  + 8 * a ** 2 * c1 / ((1 + a) * c2 ** 2) + 4 * a ** 2 / ((1 + a) * c2)
+                  + 4 * a ** 2 / (c2 * c1) + 16 * a ** 2 * c1 / c2 ** 3
+                  + 8 * a ** 2 / c2 ** 2) / (t - 4)
+    return 4 + 1 / z
+
+
 def mi_estimate(s: "Session", opts: str, cmd: str) -> None:
     from .results import Estimates, post
     require_mi(s)
@@ -82,16 +109,20 @@ def mi_estimate(s: "Session", opts: str, cmd: str) -> None:
     keep = wdiag > 0
     with np.errstate(divide="ignore", invalid="ignore"):
         r = np.where(keep, (1 + 1 / Mn) * bdiag / wdiag, 0.0)
-        gam = np.where(tdiag > 0, (1 + 1 / Mn) * bdiag / tdiag, 0.0)
-        df_old = np.where(gam > 0, (Mn - 1) / gam ** 2, np.inf)
-    small = dfr[0] is not None and not o.get("nosmall")
-    if small:
-        nu_c = dfr[0]
-        df_obs = (nu_c + 1) / (nu_c + 3) * nu_c * (1 - gam)
-        df = 1 / (1 / df_old + 1 / df_obs)
-    else:
-        df = df_old
-    fmi = np.where(keep, (r + 2 / (df + 3)) / (r + 1), 0.0)
+        small = dfr[0] is not None and not o.get("nosmall")
+        nu_c = min(dfr) if small else None      # the smallest e(df_r) of the imputations
+        df = _df_barnard_rubin(r, Mn, nu_c)
+        if small:
+            # Barnard and Rubin (1999, 953); compat 1201
+            fmi = np.where(keep, 1 - (df + 1) / (df + 3) * (nu_c + 3) / (nu_c + 1) / (1 + r), 0.0)
+        else:
+            fmi = np.where(keep, (r + 2 / (df + 3)) / (r + 1), 0.0)
+    # average RVI: tr(B W^-1)(1 + 1/M)/k, not the mean of the RVIs of the coefficients (compat 1201)
+    kept = np.nonzero(keep)[0]
+    rvi = SYS
+    if kept.size:
+        ix = np.ix_(kept, kept)
+        rvi = float((1 + 1 / Mn) * np.trace(B[ix] @ np.linalg.pinv(W[ix])) / kept.size)
     # model test of the slopes (equal FMI)
     sl = [i for i in range(k) if names[i] != "_cons" and keep[i] and not names[i].startswith(("o.", "b."))
           and "b." not in names[i] and eqs[i] in (eqs[0], "_")]
@@ -104,14 +135,8 @@ def mi_estimate(s: "Session", opts: str, cmd: str) -> None:
         rbar = (1 + 1 / Mn) * np.trace(Bs @ np.linalg.inv(Ws)) / kk
         Tt = (1 + rbar) * Ws
         F = float(Q[sl] @ np.linalg.solve(Tt, Q[sl])) / kk
-        v1 = kk * (Mn - 1)
-        if v1 > 4:
-            df2 = 4 + (v1 - 4) * (1 + (1 - 2 / v1) / rbar) ** 2
-        else:
-            df2 = v1 * (1 + 1 / kk) * (1 + 1 / rbar) ** 2 / 2
-        if small:
-            # VERIFY: Stata's small-sample df for the model test (Reiter 2007)
-            df2 = min(df2, float(dfr[0]))
+        with np.errstate(divide="ignore"):
+            df2 = float(_df_equal_fmi(rbar, kk, Mn, nu_c))
         df1 = kk
         pF = float(st.f.sf(F, df1, df2))
     N = float(np.mean(Ns))
@@ -120,7 +145,7 @@ def mi_estimate(s: "Session", opts: str, cmd: str) -> None:
     est.eqnames = eqs
     est.level = level
     est.vcetype = ""
-    est.mi = {"df": df, "r": r, "fmi": fmi, "M": Mn, "small": small, "nu_c": dfr[0], "F": F, "df1": df1,
+    est.mi = {"df": df, "r": r, "fmi": fmi, "M": Mn, "small": small, "nu_c": nu_c, "rvi": rvi, "F": F, "df1": df1,
               "df2": df2, "pF": pF, "N": N, "title": title, "vce": vce, "W": W, "B": B}
     est.display = display_mi
     # the depvar comes from the command line (first word after the command name)
@@ -128,10 +153,10 @@ def mi_estimate(s: "Session", opts: str, cmd: str) -> None:
     from ..commands.matrix import Matrix
     scalars = [("N", N), ("M_mi", float(Mn)), ("df_m_mi", float(df1) if df1 < SYS else SYS),
                ("df_r_mi", float(df2) if df2 < SYS else SYS), ("F_mi", F), ("p_mi", pF),
-               ("rvi_avg_mi", float(np.mean(r[keep])) if keep.any() else SYS),
+               ("rvi_avg_mi", rvi),
                ("fmi_max_mi", float(np.max(fmi[keep])) if keep.any() else SYS)]
     if small:
-        scalars.append(("df_c_mi", float(dfr[0])))
+        scalars.append(("df_c_mi", nu_c))
     macros = [("mi", "mi"), ("cmd_mi", cmdname), ("cmd", "mi estimate"), ("title_mi", "Multiple-imputation estimates"),
               ("title", title), ("dfadjust_mi", "Small sample" if small else "Large sample"),
               ("modeltest_mi", "Equal FMI"), ("depvar", est.depvar), ("properties", "b V")]
@@ -154,7 +179,7 @@ def display_mi(s: "Session", est, *, header: bool = True, table: bool = True, le
         out.write("\n", "text")
         right("Multiple-imputation estimates", "Imputations", f"{X['M']:,}")
         right(X["title"], "Number of obs", f"{int(round(X['N'])):,}")
-        right("", "Average RVI", f"{np.mean(X['r'][keep]):.4f}")
+        right("", "Average RVI", f"{X['rvi']:.4f}")
         right("", "Largest FMI", f"{np.max(X['fmi'][keep]):.4f}")
         if X["small"]:
             right("", "Complete DF", f"{int(X['nu_c']):,}")

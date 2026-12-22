@@ -361,6 +361,10 @@ def mi_impute(s: "Session", args: str) -> None:
             arr = ds.get(v).data.astype(np.float64)
             arr[rows_m] = np.where(missing[v], work[v], arr[rows_m])
             ds.get(v).data = arr
+            if _m2 == "logit" and np.all((arr == 0) | (arr == 1) | (arr >= SYS)):
+                # a 0/1 variable imputed by logit ends as byte (compat 1201: size after mi extract;
+                # VERIFY which step does it and whether other methods do the same: compat 2010)
+                ds.get(v).vtype = "byte"
             counts.setdefault(v, []).append(int(np.sum(missing[v] & (work[v] < SYS))))
     _ch(ds)["_mi_M"] = str(M_new)
     _update_miss(ds)
@@ -375,7 +379,18 @@ def mi_impute(s: "Session", args: str) -> None:
              "nbreg": "Negative binomial regression", "truncreg": "Truncated regression",
              "intreg": "Interval regression", "monotone": "Monotone method",
              "mvn": "Multivariate normal regression"}[meth]
-    if meth == "monotone":
+    if meth == "chained":
+        # in the order of imputation, with the categorical predictors as factor variables; ologit
+        # and mlogit predictors enter linearly here (_cond), so they are shown without i.
+        # VERIFY: the order of the predictors with three or more imputed variables
+        out.write("\nConditional models:\n", "text")
+        term = {v: "i." + v if mth == "logit" else v for mth, v, _o in specs}
+        for i in _chained_order(specs, missing):
+            mth, v, _o = specs[i]
+            out.write(f"{v:>18}: " + " ".join([mth, v] + [term[w] for _m, w, _o in specs if w != v] + covars)
+                      + "\n", "text")
+        out.write("\nPerforming chained iterations ...\n", "text")
+    elif meth == "monotone":
         out.write("\nConditional models:\n", "text")
         prev: list[str] = []
         for mth, v, _o in specs:
@@ -390,23 +405,20 @@ def mi_impute(s: "Session", args: str) -> None:
     out.write(f"{'Imputed: m=' + str(ms[0]) + ' through m=' + str(ms[-1]):<48}updated = ", "text")
     out.write(f"{(len(ms) if not add else 0):>8,}\n", "result")
     if meth == "chained":
-        out.write(f"\nInitialization: monotone{'':20}Iterations = ", "text")
+        out.write(f"\n{'Initialization: monotone':<45}Iterations = ", "text")
         out.write(f"{int(o['burnin']) * len(ms) if o.get('burnin') else 10 * len(ms):>8,}\n", "result")
-        out.write(f"{'burn-in = ':>62}", "text")
+        out.write(f"{'burn-in = ':>58}", "text")
         out.write(f"{int(o['burnin']) if o.get('burnin') else 10:>8}\n", "result")
-        out.write("\n", "text")
-        for mth, v, _o in specs:
-            out.write(f"{v:>17}: {mth} {v} {' '.join([w for _m, w, _o in specs if w != v] + covars)}\n", "text")
     if meth == "mvn":
         burn = int(o["burnin"]) if o.get("burnin") else 100
         btw = int(o["burnbetween"]) if o.get("burnbetween") else 100
         out.write(f"\n{'Prior: uniform':<45}Iterations = {burn + (len(ms) - 1) * btw:>8}\n", "text")
         out.write(f"{'burn-in = ':>58}{burn:>8}\n{'between = ':>58}{btw:>8}\n", "text")
-    elif meth == "monotone":
+    elif meth in ("chained", "monotone"):
         names = {"regress": "linear regression", "pmm": "predictive mean matching", "logit": "logistic regression",
                  "ologit": "ordered logistic regression", "mlogit": "multinomial logistic regression",
                  "poisson": "Poisson regression", "nbreg": "negative binomial regression",
-                 "truncreg": "truncated regression", "intreg": "interval regression"}     # VERIFY all but regress
+                 "truncreg": "truncated regression", "intreg": "interval regression"}     # VERIFY all but regress and logit
         out.write("\n", "text")
         for mth, v, _o in specs:
             out.write(f"{v:>18}: {names.get(mth, mth)}\n", "text")
@@ -579,10 +591,15 @@ def _design_rows(ds, covars, rows):
     return X[inv]
 
 
+def _chained_order(specs, missing) -> list[int]:
+    """Order of imputation: fewest missing first."""
+    return sorted(range(len(specs)), key=lambda i: int(missing[specs[i][1]].sum()))
+
+
 def _chained(specs, work, missing, cov, burn):
     names = [v for _m, v, _o in specs]
-    # initialization: monotone order (fewest missing first), each with the variables before it
-    order = sorted(range(len(specs)), key=lambda i: int(missing[specs[i][1]].sum()))
+    # initialization: monotone order, each with the variables before it
+    order = _chained_order(specs, missing)
     done: list[str] = []
     for i in order:
         mth, v, so = specs[i]

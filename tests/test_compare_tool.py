@@ -34,13 +34,27 @@ def test_skip_drops_the_output_of_matching_commands_only():
     assert not k.accepts(a, [". xtunitroot llc rw", "not available yet", ". xtunitroot ht rw", "rho 0.6"])
 
 
+def test_values_masks_only_the_numbers_inside_the_match():
+    k = C.Known("why", values=re.compile(r"(?<=\|)( +-?[\d.]+){2} +(?=\(P\)$)"))
+    a = ["  mpg |  24.8991  -9.67  40.57   (N)", "      |          -49.97919   98.46205   (P)"]
+    b = ["  mpg |  24.8991  -9.67  40.57   (N)", "      |           43.6694    72.327   (P)"]
+    assert k.accepts(a, b)
+    assert not k.accepts(a, [b[0].replace("40.57", "40.58"), b[1]])    # outside the match
+    assert not k.accepts(a, [b[0], b[1].replace("(P)", "(BC)")])       # layout
+
+
+def test_every_known_difference_has_a_limit():
+    assert [n for n, k in C._known_differences().items() if not k.limited()] == []
+
+
 def test_parse_limits(tmp_path, monkeypatch):
     f = tmp_path / "known_differences.txt"
-    f.write_text("x  ignore(/^It/) tolerance(1e-3) skip(/llc/) reason here\ny plain reason\n", encoding="utf-8")
+    f.write_text("x  ignore(/^It/) tolerance(1e-3) skip(/llc/) values(/v=\\d/) reason here\ny plain reason\n", encoding="utf-8")
     monkeypatch.setattr(C, "COMPAT", tmp_path)
     known = C._known_differences()
     assert known["x"].why == "reason here" and known["x"].tol == 1e-3
     assert known["x"].ignore.pattern == "^It" and known["x"].skip.pattern == "llc"
+    assert known["x"].values.pattern == r"v=\d"
     assert not known["y"].limited()
 
 

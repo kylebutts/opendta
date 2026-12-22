@@ -13,7 +13,8 @@ an order Stata does not document, so imputed values differ from Stata's
 (like bootstrap; compat/known_differences.txt). mi estimate combines the
 estimates with Rubin's rules, with the small-sample degrees of freedom
 of Barnard and Rubin (1999) when the command has residual degrees of
-freedom, and the model F test of Li, Raghunathan and Rubin (1991).
+freedom, and the model F test of Li, Raghunathan and Rubin (1991), with
+the small-sample degrees of freedom of Reiter (2007).
 """
 
 from __future__ import annotations
@@ -303,6 +304,10 @@ def mi_extract(s: "Session", args: str) -> None:
     if m < 0 or m > nimp(s.data):
         raise StataError(198, f"m={m} does not exist")   # VERIFY
     new = dataset_m(s.data, m)
+    if not new.filename:
+        # describe shows the time of the extraction, with no file name (compat 1201)
+        from ..io.dta import _timestamp
+        new.timestamp = _timestamp()
     s.data = new
     new.changed = True
     s.notify_state()

@@ -11,7 +11,7 @@
 {p 8 16 2}{cmd:signrank} {it:varname} {cmd:=} {it:exp} [{it:if}] [{it:in}]{p_end}
 {p 8 16 2}{cmd:kwallis} {it:varname} [{it:if}] [{it:in}] {cmd:,} {opt by(groupvar)}{p_end}
 {p 8 16 2}{cmd:spearman} [{it:varlist}] [{it:if}] [{it:in}] [{cmd:,} {opt stats(list)} {opt pw}]{p_end}
-{p 8 16 2}{cmd:swilk} {it:varlist} [{it:if}] [{it:in}]{p_end}
+{p 8 16 2}{cmd:swilk} {it:varlist} [{it:if}] [{it:in}] [{cmd:,} {opt noties}]{p_end}
 {p 8 16 2}{cmd:sfrancia} {it:varlist} [{it:if}] [{it:in}] [{cmd:,} {opt noties}]{p_end}
 {p 8 16 2}{cmd:sktest} {it:varlist} [{it:if}] [{it:in}] [{cmd:,} {opt noadj:ust}]{p_end}
 {p 8 16 2}{cmd:sdtest} {it:varname} {cmd:==} {it:#} | {cmd:sdtest} {it:varname} {cmd:,} {opt by(groupvar)}{p_end}
@@ -26,7 +26,7 @@
 {title:Remarks}
 
 {pstd}
-swilk with tied values can differ slightly from Stata in the W statistic.
+swilk gives tied values the coefficient of their average rank; {opt noties} uses the ranks 1, 2, ..., n.
 {p_end}
 
 {title:Examples}

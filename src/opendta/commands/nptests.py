@@ -229,7 +229,7 @@ def cmd_kwallis(s: "Session", args: str) -> None:
     for val, lab, m in groups:
         rk = r[m[sel]]
         rows.append((lab, int(m.sum()), float(rk.sum())))
-        H += rk.sum() ** 2 / len(rk)
+        H += float(np.float32(rk.sum() ** 2 / len(rk)))   # float, as in Stata (compat 0801)
     H = 12 / (N * (N + 1)) * H - 3 * (N + 1)
     df = len(groups) - 1
     corr = 1 - _tie_sum(x) / (N ** 3 - N)
@@ -311,12 +311,8 @@ def cmd_spearman(s: "Session", args: str) -> None:
 # swilk e sktest
 # ---------------------------------------------------------------------------
 
-def _swilk_stats(x: np.ndarray) -> tuple[float, float, float, float]:
-    """W (algorithm AS R94, the same as Stata's), V, z and Prob>z (Royston 1992)."""
-    return _royston(float(st.shapiro(x).statistic), len(x))
-
-
 def _royston(W: float, n: int) -> tuple[float, float, float, float]:
+    """W, V, z and Prob>z (Royston 1992)."""
     ln = math.log(n)
     if n >= 12:
         mu = 0.0038915 * ln ** 3 - 0.083751 * ln ** 2 - 0.31082 * ln - 1.5861
@@ -335,8 +331,9 @@ def _royston(W: float, n: int) -> tuple[float, float, float, float]:
 
 @command("swilk", "swilk")
 def cmd_swilk(s: "Session", args: str) -> None:
+    from ..core.basestats import shapiro_wilk
     p = parse_standard(args)
-    match_options(p.options, {"generate": 1, "lnnormal": 2, "noties": 5})
+    o = match_options(p.options, {"generate": 1, "lnnormal": 2, "noties": 5})
     vars_ = numeric_vars(s, p.varlist, allow_string=False)
     base = touse(s, p)
     out = s.output
@@ -348,9 +345,13 @@ def cmd_swilk(s: "Session", args: str) -> None:
         n = len(x)
         if n < 4:
             raise StataError(2001, "insufficient observations")
-        W, V, z, pz = _swilk_stats(x)
+        W, V, z, pz = _royston(shapiro_wilk(x, ties=not o.get("noties")), n)
         out.write(f"{name12(v.name):>12} |", "text")
-        out.write(f"{n:>11}{W:>11.5f}{V:>11.3f}{z:>10.3f}{pz:>11.5f}\n", "result")
+        if W == 1:   # z is minus infinity. VERIFY: compat 2009
+            z = pz = M.SYSMISS
+            out.write(f"{n:>11}{W:>11.5f}{V:>11.3f}{'.':>10}{'.':>11}\n", "result")
+        else:
+            out.write(f"{n:>11}{W:>11.5f}{V:>11.3f}{z:>10.3f}{pz:>11.5f}\n", "result")
         _set_r(s, [("p", pz), ("z", z), ("V", V), ("W", W), ("N", float(n))])
 
 

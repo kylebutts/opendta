@@ -63,11 +63,14 @@ def cmd_cii(s: "Session", args: str) -> None:
         if kind is None:
             raise StataError(198, "invalid syntax")
     vals = _nums(words)
-    if kind is None:   # old syntax: 3 numbers = mean; 2 = proportion
+    old = kind is None
+    if old:   # old syntax: 3 numbers = mean; 2 = proportion
         kind = "means" if len(vals) == 3 else "proportions"
     o = match_options(opt, {"level": 1, "exact": 2, "wald": 2, "wilson": 2, "agresti": 2,
                             "jeffreys": 2, "poisson": 1, "exposure": 3, "sd": 2})
     level = _level(s, o)
+    # the old syntax (Stata 14.0) has no r(level) (compat 0801). VERIFY: proportions and Poisson
+    lev = {} if old else {"level": level}
     out = s.output
     if kind == "means":
         if len(vals) != 3:
@@ -82,7 +85,7 @@ def cmd_cii(s: "Session", args: str) -> None:
         out.write("-" * 13 + "+" + "-" * 63 + "\n", "text")
         out.write(" " * 12 + " |", "text")
         out.write(f" {n:>10,.0f}   {g9(mean)}   {g9(se)}    {g9(lo).rjust(12)}   {g9(hi).rjust(9)}\n", "result")
-        s.r = {"ub": hi, "lb": lo, "se": se, "mean": mean, "N": n, "level": level}
+        s.r = {"N": n, "mean": mean, "se": se, "lb": lo, "ub": hi, **lev}
         return
     if kind == "proportions" and o.get("poisson"):
         # cii #exposure #events, poisson (Stata 14.0 syntax): exact Poisson CI from the chi-squared
@@ -95,12 +98,12 @@ def cmd_cii(s: "Session", args: str) -> None:
         a = (100 - level) / 200
         lo = float(st.chi2.ppf(a, 2 * k)) / 2 / E if k > 0 else 0.0
         hi = float(st.chi2.ppf(1 - a, 2 * (k + 1))) / 2 / E
-        out.write("\n" + " " * 48 + "-- Poisson  Exact --".rjust(30) + "\n", "text")   # VERIFY title
+        out.write("\n" + " " * 48 + "-- Poisson  Exact --".rjust(29) + "\n", "text")
         out.write(f"    Variable |   Exposure        Mean    Std. Err.       [{level:g}% Conf. Interval]\n", "text")
         out.write("-" * 13 + "+" + "-" * 63 + "\n", "text")
         out.write(" " * 12 + " |", "text")
         out.write(f" {E:>10,.0f}   {g9(rate)}   {g9(se)}    {g9(lo).rjust(12)}   {g9(hi).rjust(9)}\n", "result")
-        s.r = {"ub": hi, "lb": lo, "se": se, "mean": rate, "N": E, "level": level}
+        s.r = {"N": E, "mean": rate, "se": se, "lb": lo, "ub": hi, **lev}
         return
     if kind == "proportions":
         if len(vals) != 2:
@@ -115,12 +118,12 @@ def cmd_cii(s: "Session", args: str) -> None:
         title = {"exact": "-- Binomial Exact --", "wald": "-- Binomial Wald ---",
                  "wilson": "------ Wilson ------", "agresti": "-- Agresti-Coull ---",
                  "jeffreys": "----- Jeffreys -----"}[method]
-        out.write("\n" + " " * 48 + title.rjust(30) + "\n", "text")
+        out.write("\n" + " " * 48 + title.rjust(29) + "\n", "text")
         out.write(f"    Variable |        Obs        Mean    Std. Err.       [{level:g}% Conf. Interval]\n", "text")
         out.write("-" * 13 + "+" + "-" * 63 + "\n", "text")
         out.write(" " * 12 + " |", "text")
         out.write(f" {n:>10,.0f}   {g9(ph)}   {g9(se)}    {g9(lo).rjust(12)}   {g9(hi).rjust(9)}\n", "result")
-        s.r = {"ub": hi, "lb": lo, "se": se, "proportion": ph, "N": n, "level": level}
+        s.r = {"N": n, "proportion": ph, "se": se, "lb": lo, "ub": hi, **lev}
         return
     if kind == "variances":
         # cii variances #obs #variance (or #sd with the sd option)
@@ -231,14 +234,15 @@ def cmd_ttesti(s: "Session", args: str) -> None:
     level = _level(s, o)
     if len(vals) == 4:
         n, mean, sd, mu = vals
-        _ttest_one(s, "x", int(n), mean, sd, mu, level)
+        _ttest_one(s, "x", int(n), mean, sd, mu, level, head="")
         return
     if len(vals) == 6:
         n1, m1, sd1, n2, m2, sd2 = vals
         if min(n1, n2) < 2:
             raise StataError(2001, "insufficient observations")
         x1, x2 = _synthetic(int(n1), m1, sd1), _synthetic(int(n2), m2, sd2)
-        _ttest_two(s, "x", "", x1, x2, level, bool(o.get("unequal")), bool(o.get("welch")), names=("x", "y"))
+        _ttest_two(s, "x", "", x1, x2, level, bool(o.get("unequal")), bool(o.get("welch")), names=("x", "y"),
+                   head="")
         return
     raise StataError(198, "invalid syntax")
 

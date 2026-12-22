@@ -1,0 +1,222 @@
+"""Installing the opendta command in PATH (Help > Install 'opendta' Command in PATH)."""
+
+import os
+import sys
+from pathlib import Path, PureWindowsPath
+
+from opendta import shell_command
+
+
+def _freeze(monkeypatch, exe: Path) -> None:
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(b"")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(exe))
+
+
+def test_install_macos_symlinks_the_bundle_executable(tmp_path, monkeypatch):
+    exe = tmp_path / "OpenDTA.app/Contents/MacOS/OpenDTA"
+    _freeze(monkeypatch, exe)
+    bin_dir = tmp_path / "bin"
+    monkeypatch.setenv("PATH", str(bin_dir) + os.pathsep + "/usr/bin")
+
+    res = shell_command.install_macos(bin_dir)
+    dest = bin_dir / "opendta"
+    assert dest.is_symlink() and dest.resolve() == exe.resolve()
+    assert res.command == dest and res.directory == bin_dir
+    assert not res.already and res.on_path
+
+    again = shell_command.install_macos(bin_dir)
+    assert again.already and again.on_path
+
+
+def test_install_macos_detects_missing_path(tmp_path, monkeypatch):
+    exe = tmp_path / "OpenDTA.app/Contents/MacOS/OpenDTA"
+    _freeze(monkeypatch, exe)
+    bin_dir = tmp_path / "bin"
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    res = shell_command.install_macos(bin_dir)
+    assert (bin_dir / "opendta").is_symlink()
+    assert not res.on_path
+
+
+def test_source_install_links_console_script(tmp_path, monkeypatch):
+    python = tmp_path / "venv/bin/python"
+    python.parent.mkdir(parents=True)
+    python.write_bytes(b"")
+    script = python.parent / "opendta"
+    script.write_text("#!/bin/sh\n")
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(sys, "executable", str(python))
+    res = shell_command.install_macos(tmp_path / "bin")
+    dest = tmp_path / "bin/opendta"
+    assert dest.is_symlink() and dest.resolve() == script.resolve()
+    assert not res.already
+
+
+def test_source_install_writes_wrapper_without_console_script(tmp_path, monkeypatch):
+    python = tmp_path / "venv/bin/python"
+    python.parent.mkdir(parents=True)
+    python.write_bytes(b"")
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(sys, "executable", str(python))
+    shell_command.install_macos(tmp_path / "bin")
+    dest = tmp_path / "bin/opendta"
+    text = dest.read_text(encoding="utf-8")
+    assert text.startswith("#!/bin/sh\nexec ")
+    assert "'-m'" not in text and "-m opendta \"$@\"" in text
+    assert dest.stat().st_mode & 0o111
+
+
+def test_macos_asks_for_admin_when_not_writable(tmp_path, monkeypatch):
+    exe = tmp_path / "OpenDTA.app/Contents/MacOS/OpenDTA"
+    _freeze(monkeypatch, exe)
+    bin_dir = tmp_path / "bin"
+    calls = []
+
+    def deny(dest, target, wrapper):
+        raise PermissionError("denied")
+
+    def fake_admin(shell_cmd):
+        calls.append(shell_cmd)
+        dest = bin_dir / "opendta"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.symlink_to(exe)
+
+    monkeypatch.setattr(shell_command, "_install_file", deny)
+    monkeypatch.setattr(shell_command, "_run_osascript_admin", fake_admin)
+    res = shell_command.install_macos(bin_dir)
+    assert len(calls) == 1 and "mkdir -p" in calls[0] and "ln -s" in calls[0]
+    assert (bin_dir / "opendta").is_symlink() and not res.already
+
+
+def test_admin_shell_command_wrapper_is_one_line(tmp_path):
+    dest = tmp_path / "bin/opendta"
+    cmd = shell_command._admin_shell_command(dest, None, "#!/bin/sh\nexec x \"$@\"\n")
+    assert "\n" not in cmd and "printf" in cmd and "chmod 755" in cmd
+
+
+def test_install_linux_prefers_writable_usr_local(tmp_path, monkeypatch):
+    exe = tmp_path / "dist/OpenDTA/OpenDTA"
+    _freeze(monkeypatch, exe)
+    system_bin = tmp_path / "usrbin"
+    system_bin.mkdir()
+    monkeypatch.setenv("PATH", str(system_bin))
+    res = shell_command.install_linux(system_bin=system_bin, home=tmp_path / "home")
+    assert res.command == system_bin / "opendta"
+    assert (system_bin / "opendta").resolve() == exe.resolve()
+    assert not res.already and res.on_path
+
+
+def test_install_linux_falls_back_to_local_bin(tmp_path, monkeypatch):
+    exe = tmp_path / "dist/OpenDTA/OpenDTA"
+    _freeze(monkeypatch, exe)
+    home = tmp_path / "home"
+    local = home / ".local/bin"
+    monkeypatch.setenv("PATH", str(local))
+    res = shell_command.install_linux(system_bin=tmp_path / "missing", home=home)
+    assert res.command == local / "opendta"
+    assert (local / "opendta").resolve() == exe.resolve()
+    assert not res.already and res.on_path
+
+
+def test_install_windows_adds_folder_to_user_path():
+    class Key:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    class FakeWinreg:
+        HKEY_CURRENT_USER = object()
+        KEY_READ = 1
+        KEY_SET_VALUE = 2
+        REG_SZ = 1
+        REG_EXPAND_SZ = 2
+
+        def __init__(self, value=None, value_type=None):
+            self.value = value
+            self.value_type = value_type
+            self.sets = []
+
+        def OpenKey(self, root, name, *args):
+            assert root is self.HKEY_CURRENT_USER and name == "Environment"
+            return Key()
+
+        def QueryValueEx(self, key, name):
+            assert name == "Path"
+            if self.value is None:
+                raise FileNotFoundError(name)
+            return self.value, self.value_type
+
+        def SetValueEx(self, key, name, reserved, value_type, value):
+            self.sets.append((name, value_type, value))
+            self.value, self.value_type = value, value_type
+
+    exe = r"C:\Users\me\AppData\Local\Programs\OpenDTA\OpenDTA.exe"
+    folder = r"C:\Users\me\AppData\Local\Programs\OpenDTA"
+    reg = FakeWinreg(r"C:\Windows\System32;C:\Users\me\bin", FakeWinreg.REG_EXPAND_SZ)
+    calls = []
+    res = shell_command.install_windows(
+        reg, executable=exe, frozen=True, broadcast=lambda: calls.append(1))
+    assert res.command == PureWindowsPath(exe)
+    assert res.directory == PureWindowsPath(folder)
+    assert not res.already and res.on_path and calls == [1]
+    assert reg.sets == [("Path", FakeWinreg.REG_EXPAND_SZ,
+                         r"C:\Windows\System32;C:\Users\me\bin;" + folder)]
+
+    # same folder with different case and a trailing backslash: already installed
+    reg2 = FakeWinreg(r"C:\Apps\opendta\;C:\x", FakeWinreg.REG_SZ)
+    calls2 = []
+    res2 = shell_command.install_windows(
+        reg2, executable=r"c:\apps\OpenDTA\OpenDTA.exe", frozen=True,
+        broadcast=lambda: calls2.append(1))
+    assert res2.already and not reg2.sets and calls2 == []
+
+    # no Path value yet
+    reg3 = FakeWinreg(None, None)
+    shell_command.install_windows(
+        reg3, executable=exe, frozen=True, broadcast=lambda: None)
+    assert reg3.sets == [("Path", FakeWinreg.REG_EXPAND_SZ, folder)]
+
+
+def test_gui_help_menu_installs_the_command(tmp_path, monkeypatch):
+    import pytest
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841
+    monkeypatch.setenv("OPENDTA_SETTINGS", str(tmp_path / "prefs.ini"))
+    from PySide6.QtWidgets import QMessageBox
+    from opendta import i18n
+    from opendta.gui.main_window import MainWindow
+
+    result = shell_command.InstallResult(tmp_path / "bin/opendta", tmp_path / "bin")
+    monkeypatch.setattr(shell_command, "install", lambda: result)
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information",
+                        lambda *args, **kwargs: shown.append(args[2]))
+    w = MainWindow()
+    try:
+        help_menu = [a for a in w.menuBar().actions() if a.text() == "&Help"][0].menu()
+        act = [a for a in help_menu.actions()
+               if a.text() == "Install 'opendta' Command in PATH"]
+        assert len(act) == 1
+        act[0].trigger()
+        assert str(tmp_path / "bin/opendta") in shown[-1]
+        i18n.set_language("pt")
+        assert i18n.tr("Install 'opendta' Command in PATH") == \
+            "Instalar o comando 'opendta' no PATH"
+    finally:
+        i18n.set_language("en")
+        w.close()
+
+
+def test_install_dispatches_by_platform(monkeypatch):
+    sentinel = shell_command.InstallResult(Path("x"), Path("."))
+    monkeypatch.setattr(shell_command, "install_macos", lambda: sentinel)
+    monkeypatch.setattr(shell_command, "install_linux", lambda: sentinel)
+    monkeypatch.setattr(shell_command, "install_windows", lambda: sentinel)
+    for platform in ("darwin", "win32", "linux"):
+        monkeypatch.setattr(sys, "platform", platform)
+        assert shell_command.install() is sentinel

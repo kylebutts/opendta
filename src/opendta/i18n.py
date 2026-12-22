@@ -120,6 +120,7 @@ PT: dict[str, str] = {
     "Lag-order selection": "Seleção do número de defasagens",
     "Dickey-Fuller unit-root test": "Teste de raiz unitária de Dickey-Fuller", "Correlogram": "Correlograma",
     "Newey-West regression": "Regressão com erros de Newey-West",
+    "Install 'opendta' Command in PATH": "Instalar o comando 'opendta' no PATH",
     "Check for Updates...": "Procurar atualizações...", "Check for Updates": "Procurar atualizações",
     "Update Available": "Atualização disponível", "Skip This Version": "Pular esta versão",
     "Remind Me Later": "Lembrar depois", "Install and Restart": "Instalar e reiniciar",

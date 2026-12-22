@@ -41,6 +41,14 @@ On Windows, activate the environment with `.venv\Scripts\activate`. Optional ext
 | `opendta --console` | text console (prompt `. `) |
 | `opendta -b do file.do` | batch mode: writes `file.log` in the current folder, like `stata -b` |
 
+It also opens the text console (`--console`) and batch mode (`-b do file.do`, which writes `file.log`
+in the current folder, like `stata -b`).
+
+The installed desktop app can add the same command to your PATH: in **Help → Install 'opendta'
+Command in PATH**. On macOS and Linux it creates a link to the application (or to the console
+script in a source install); on Windows it adds the program folder to your user PATH. Open a new
+terminal window to use it.
+
 ## First steps
 
 The window has the familiar parts: Results, Command, Review, Variables and Properties, plus the Data Editor (`browse`, `edit`), the Do-file Editor (`doedit`), the Viewer (`help`) and the Graph window. Type commands in the Command window, or open a do-file and run it with Ctrl+D (⌘+D).

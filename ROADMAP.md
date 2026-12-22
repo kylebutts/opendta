@@ -441,6 +441,10 @@ One tile per area of [Missing for 1.0](#missing-for-10): its size is the number 
 - [x] Commands: `bsqreg`, `iqreg` and `sqreg`; the pk suite (`pkexamine`, `pksumm`, `pkcollapse`, `pkshape`, `pkcross`, `pkequiv`); `forecast` (`create`, `estimates`, `identity`, `exogenous`, `adjust`, `solve`, `describe`, `list`, `query`, `drop`, `clear`); `estat vif`; `robvar`, `sfrancia`, `sdtesti`, `qqplot` and `qladder`; `mkmat`, `svmat`, `numlist`, `rcof`, `fvset`, `bsample`, `hexdump`, `aorder`, `move`, `renpfix`, `numlabel`, `query` and `set_defaults`; the earlier names `hettest`, `ovtest`, `lstat`, `vif`, `treatreg`, `svydes`, `svylc` and `prop`. Code in `core/pk.py`, `core/basestats.py`, `estimation/qregfam.py`, `estimation/forecast.py` and new modules in `commands/`; tests in `tests/test_functions_more.py` and `tests/test_commands_more.py`
 - Checked against the Stata 14 logs of cases `2001` to `2007` (do-files of a Vigitel analysis). Found and fixed on the way: `creturn list` with Stata's groups, rows and annotations and the remaining `c()` values; `input` reads `.5`; `tabulate` widens the label column to 39 (one-way) and 21 (two-way) characters; `tabstat, by()` with one variable puts the statistics in columns and cuts labels at `labelwidth(16)`; `compress` keeps numeric formats; `use` with a varlist keeps the sort order only up to the first variable not read and leaves `c(changed)` at 0; the batch log is the unnamed log; `pwcompare` after `svy:`. Still `VERIFY` (case `2008`, waiting for its Stata log): the layouts of the new commands, `query` beyond `memory`, the bootstrap headers, the pk measures and the `forecast` defaults.
 
+## Phase 44: `cls` ✅
+
+- [x] `cls` clears the Results window in the graphical interface; open log files keep their text (`commands/uicmd.py`, `core/output.py`, `gui/main_window.py` and `gui/panes.py`), with its help page and tests. Still `VERIFY` (case `2011`, waiting for its Stata log): that a log records only the command and that arguments give `r(198)`
+
 ## Distribution and documentation
 
 - [x] MIT License and license notices for third-party components

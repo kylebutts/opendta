@@ -57,6 +57,7 @@ class ResultsView(QPlainTextEdit):
         self.setObjectName("Results")
         self._segments: list[tuple[str, str]] = []   # to redraw when the theme changes
         self._solid_rules = True
+        self._just_cleared = False
         self.set_scheme(scheme)
 
     def set_scheme(self, scheme: ResultsScheme) -> None:
@@ -81,9 +82,15 @@ class ResultsView(QPlainTextEdit):
 
     def clear(self) -> None:  # noqa: D401
         self._segments = []
+        self._just_cleared = True
         super().clear()
 
     def append_styled(self, text: str, style: str) -> None:
+        if self._just_cleared:
+            self._just_cleared = False
+            # the blank line that ends the command that cleared the window is not kept
+            if text == "\n":
+                return
         self._segments.append((text, style))
         if len(self._segments) > self.MAX_SEGMENTS:
             del self._segments[: len(self._segments) // 2]

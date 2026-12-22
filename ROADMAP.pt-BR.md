@@ -441,6 +441,10 @@ Um bloco por área de [Faltam para a 1.0](#faltam-para-a-10): o tamanho é o nú
 - [x] Comandos: `bsqreg`, `iqreg` e `sqreg`; o conjunto pk (`pkexamine`, `pksumm`, `pkcollapse`, `pkshape`, `pkcross`, `pkequiv`); `forecast` (`create`, `estimates`, `identity`, `exogenous`, `adjust`, `solve`, `describe`, `list`, `query`, `drop`, `clear`); `estat vif`; `robvar`, `sfrancia`, `sdtesti`, `qqplot` e `qladder`; `mkmat`, `svmat`, `numlist`, `rcof`, `fvset`, `bsample`, `hexdump`, `aorder`, `move`, `renpfix`, `numlabel`, `query` e `set_defaults`; os nomes antigos `hettest`, `ovtest`, `lstat`, `vif`, `treatreg`, `svydes`, `svylc` e `prop`. Código em `core/pk.py`, `core/basestats.py`, `estimation/qregfam.py`, `estimation/forecast.py` e módulos novos em `commands/`; testes em `tests/test_functions_more.py` e `tests/test_commands_more.py`
 - Conferido com os logs do Stata 14 dos casos `2001` a `2007` (do-files de uma análise do Vigitel). Encontrado e corrigido no caminho: `creturn list` com os grupos, linhas e anotações do Stata e os demais valores de `c()`; `input` lê `.5`; o `tabulate` alarga a coluna do rótulo até 39 (uma via) e 21 (duas vias) caracteres; `tabstat, by()` com uma variável põe as estatísticas em colunas e corta os rótulos em `labelwidth(16)`; `compress` mantém os formatos numéricos; `use` com lista de variáveis mantém a ordenação só até a primeira variável não lida e deixa `c(changed)` em 0; o log do modo batch é o log sem nome; `pwcompare` depois de `svy:`. Ainda `VERIFY` (caso `2008`, à espera do log do Stata): os layouts dos comandos novos, `query` além de `memory`, os cabeçalhos com bootstrap, as medidas pk e os padrões do `forecast`.
 
+## Fase 44: `cls` ✅
+
+- [x] `cls` limpa a janela Results na interface gráfica; os arquivos de log abertos mantêm o texto (`commands/uicmd.py`, `core/output.py`, `gui/main_window.py` e `gui/panes.py`), com página de ajuda e testes. Ainda `VERIFY` (caso `2011`, à espera do log do Stata): que o log registra só o comando e que argumentos dão `r(198)`
+
 ## Distribuição e documentação
 
 - [x] Licença MIT e avisos de licença dos componentes de terceiros

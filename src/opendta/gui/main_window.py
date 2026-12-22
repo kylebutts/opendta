@@ -112,6 +112,7 @@ class MainWindow(QMainWindow, WindowLayout):
         self.session.ui_hooks["set_permanently"] = self._set_permanently
         self.session.ui_hooks["language"] = lambda: QTimer.singleShot(0, self.retranslate)
         self.session.output.add_listener(self.results.append_styled)
+        self.session.output.add_clear_listener(self.results.clear)
         self.session.add_state_listener(self.refresh_state)
         self._startup_session()
         self.refresh_state()

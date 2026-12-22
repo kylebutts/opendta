@@ -47,6 +47,19 @@ def test_main_window_runs_commands(app):
     w.close()
 
 
+def test_cls_clears_results(app):
+    from opendta.gui.main_window import MainWindow
+
+    w = MainWindow()
+    w.run_command("display 40 + 2")
+    assert "42" in w.results.toPlainText()
+    w.run_command("cls")
+    assert w.results.toPlainText() == ""
+    w.run_command("display 7")
+    assert w.results.toPlainText() == ". display 7\n7\n\n"
+    w.close()
+
+
 def test_preferences_icon_and_font(app, tmp_path):
     from PySide6.QtCore import QSettings
 

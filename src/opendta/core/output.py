@@ -22,6 +22,7 @@ STYLES = ("text", "result", "error", "input", "command")
 class Output:
     def __init__(self) -> None:
         self._listeners: list[Listener] = []
+        self._clear_listeners: list[Callable[[], None]] = []
         self.column = 0           # current column (0 = start of the line)
         self.quiet_depth = 0      # > 0 inside quietly
         self.noisy_depth = 0      # noisily inside quietly
@@ -35,6 +36,14 @@ class Output:
     def remove_listener(self, fn: Listener) -> None:
         if fn in self._listeners:
             self._listeners.remove(fn)
+
+    def add_clear_listener(self, fn: Callable[[], None]) -> None:
+        self._clear_listeners.append(fn)
+
+    def clear(self) -> None:
+        """Clear the Results window (cls); log files and the console keep their text."""
+        for fn in list(self._clear_listeners):
+            fn()
 
     @contextlib.contextmanager
     def quietly(self):

@@ -4,6 +4,15 @@ matrix utilities, tests, quantile regressions, pk and forecast."""
 import pytest
 
 
+def test_cls_command(run):
+    cleared = []
+    run.session.output.add_clear_listener(lambda: cleared.append(True))
+    assert run("cls") == "" and run.rc == 0
+    assert cleared == [True]
+    out = run("capture noisily cls extra\ndisplay _rc")
+    assert out.splitlines()[-1].strip() == "198" and cleared == [True]
+
+
 @pytest.mark.parametrize("cmd, rc, msg", [
     ("hettest", 301, "last estimates not found"), ("ovtest", 301, "last estimates not found"),
     ("lstat", 301, "last estimates not found"), ("treatreg", 301, "last estimates not found"),

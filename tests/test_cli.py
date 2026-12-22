@@ -21,6 +21,17 @@ def test_batch_writes_log(tmp_path: Path):
     assert log.rstrip().endswith("end of do-file")
 
 
+def test_console_cls_clears_terminal(monkeypatch):
+    import io
+    from opendta import cli
+
+    out = io.StringIO()
+    out.isatty = lambda: True
+    monkeypatch.setattr(cli.sys, "stdout", out)
+    cli._console_clear()
+    assert out.getvalue() == "\033[2J\033[H"
+
+
 def test_batch_returns_error_code(tmp_path: Path):
     do = tmp_path / "erro.do"
     do.write_text("foo\n", encoding="utf-8")

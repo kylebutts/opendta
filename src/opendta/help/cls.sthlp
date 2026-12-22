@@ -13,12 +13,13 @@
 
 {pstd}
 {cmd:cls} clears the Results window, causing all text to be removed. This operation cannot be
-undone. Open log files and command logs are not affected.
+undone. In the graphical interface, {cmd:Edit > Clear Results} ({cmd:Ctrl+L}) does the same.
+Open log files and command logs are not affected.
 {p_end}
 
 {pstd}
-Without the graphical interface (console or batch mode) there is no Results window, so
-{cmd:cls} does nothing.
+In the console, {cmd:cls} clears the terminal ({cmd:Ctrl+L}). In batch mode there is no window
+or terminal, so it does nothing.
 {p_end}
 
 {title:Examples}

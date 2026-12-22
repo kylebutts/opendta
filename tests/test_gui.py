@@ -48,15 +48,25 @@ def test_main_window_runs_commands(app):
 
 
 def test_cls_clears_results(app):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
     from opendta.gui.main_window import MainWindow
 
     w = MainWindow()
+    w.show()
+    w.activateWindow()
+    app.processEvents()
     w.run_command("display 40 + 2")
     assert "42" in w.results.toPlainText()
-    w.run_command("cls")
+    w.command.setFocus()
+    QTest.keyClick(w.command, Qt.Key.Key_L, Qt.KeyboardModifier.ControlModifier)
+    app.processEvents()
     assert w.results.toPlainText() == ""
     w.run_command("display 7")
     assert w.results.toPlainText() == ". display 7\n7\n\n"
+    w.run_command("cls")
+    assert w.results.toPlainText() == ""
     w.close()
 
 

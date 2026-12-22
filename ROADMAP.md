@@ -443,7 +443,7 @@ One tile per area of [Missing for 1.0](#missing-for-10): its size is the number 
 
 ## Phase 44: `cls` ✅
 
-- [x] `cls` clears the Results window in the graphical interface; open log files keep their text (`commands/uicmd.py`, `core/output.py`, `gui/main_window.py` and `gui/panes.py`), with its help page and tests. Still `VERIFY` (case `2011`, waiting for its Stata log): that a log records only the command and that arguments give `r(198)`
+- [x] `cls` clears the Results window in the graphical interface (also Ctrl+L, Edit > Clear Results) and the terminal in the console; open log files keep their text (`commands/uicmd.py`, `core/output.py`, `cli.py`, `gui/main_window.py`, `gui/panes.py` and `gui/window_layout.py`), with its help page and tests. Still `VERIFY` (case `2011`, waiting for its Stata log): that a log records only the command and that arguments give `r(198)`
 
 ## Distribution and documentation
 

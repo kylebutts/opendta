@@ -169,7 +169,7 @@ class WindowLayout:
         self._action(m, "Copy table", self.copy_table, shortcut="Ctrl+Shift+C")
         self._action(m, "Find...", self.find_results, shortcut="Ctrl+F")
         m.addSeparator()
-        self._action(m, "Clear Results", self.results.clear)
+        self._action(m, "Clear Results", self.results.clear, shortcut="Ctrl+L")
         self._action(m, "Settings...", lambda: self.show_preferences(), shortcut="Ctrl+,")
 
         m = mb.addMenu(tr("&Data"))

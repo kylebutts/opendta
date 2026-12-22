@@ -443,7 +443,7 @@ Um bloco por área de [Faltam para a 1.0](#faltam-para-a-10): o tamanho é o nú
 
 ## Fase 44: `cls` ✅
 
-- [x] `cls` limpa a janela Results na interface gráfica; os arquivos de log abertos mantêm o texto (`commands/uicmd.py`, `core/output.py`, `gui/main_window.py` e `gui/panes.py`), com página de ajuda e testes. Ainda `VERIFY` (caso `2011`, à espera do log do Stata): que o log registra só o comando e que argumentos dão `r(198)`
+- [x] `cls` limpa a janela Results na interface gráfica (também Ctrl+L, Edit > Clear Results) e o terminal no console; os arquivos de log abertos mantêm o texto (`commands/uicmd.py`, `core/output.py`, `cli.py`, `gui/main_window.py`, `gui/panes.py` e `gui/window_layout.py`), com página de ajuda e testes. Ainda `VERIFY` (caso `2011`, à espera do log do Stata): que o log registra só o comando e que argumentos dão `r(198)`
 
 ## Distribuição e documentação
 

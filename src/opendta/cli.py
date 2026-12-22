@@ -33,11 +33,23 @@ def _terminal_has_superscripts() -> bool:
         return False
 
 
+def _console_clear() -> None:
+    if sys.stdout.isatty():
+        sys.stdout.write("\033[2J\033[H")
+        sys.stdout.flush()
+
+
 def run_console() -> int:
     s = Session()
     if not _terminal_has_superscripts():
         s.run("quietly set superscript off")
     s.output.add_listener(_console_listener)
+    s.output.add_clear_listener(_console_clear)
+    try:
+        import readline
+        readline.parse_and_bind(r'"\C-l": clear-screen')
+    except (ImportError, AttributeError):
+        pass
     print(f"OpenDTA {__version__} — console. Type 'exit' to quit.")
     while True:
         try:

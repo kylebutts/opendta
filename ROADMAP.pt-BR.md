@@ -441,6 +441,11 @@ Um bloco por área de [Faltam para a 1.0](#faltam-para-a-10): o tamanho é o nú
 - [x] Comandos: `bsqreg`, `iqreg` e `sqreg`; o conjunto pk (`pkexamine`, `pksumm`, `pkcollapse`, `pkshape`, `pkcross`, `pkequiv`); `forecast` (`create`, `estimates`, `identity`, `exogenous`, `adjust`, `solve`, `describe`, `list`, `query`, `drop`, `clear`); `estat vif`; `robvar`, `sfrancia`, `sdtesti`, `qqplot` e `qladder`; `mkmat`, `svmat`, `numlist`, `rcof`, `fvset`, `bsample`, `hexdump`, `aorder`, `move`, `renpfix`, `numlabel`, `query` e `set_defaults`; os nomes antigos `hettest`, `ovtest`, `lstat`, `vif`, `treatreg`, `svydes`, `svylc` e `prop`. Código em `core/pk.py`, `core/basestats.py`, `estimation/qregfam.py`, `estimation/forecast.py` e módulos novos em `commands/`; testes em `tests/test_functions_more.py` e `tests/test_commands_more.py`
 - Conferido com os logs do Stata 14 dos casos `2001` a `2007` (do-files de uma análise do Vigitel). Encontrado e corrigido no caminho: `creturn list` com os grupos, linhas e anotações do Stata e os demais valores de `c()`; `input` lê `.5`; o `tabulate` alarga a coluna do rótulo até 39 (uma via) e 21 (duas vias) caracteres; `tabstat, by()` com uma variável põe as estatísticas em colunas e corta os rótulos em `labelwidth(16)`; `compress` mantém os formatos numéricos; `use` com lista de variáveis mantém a ordenação só até a primeira variável não lida e deixa `c(changed)` em 0; o log do modo batch é o log sem nome; `pwcompare` depois de `svy:`. Ainda `VERIFY` (caso `2008`, à espera do log do Stata): os layouts dos comandos novos, `query` além de `memory`, os cabeçalhos com bootstrap, as medidas pk e os padrões do `forecast`.
 
+## Fase 45: BRR com matrizes de Hadamard de qualquer ordem ✅
+
+- [x] `svy brr` com matrizes em `hadamard()` de ordens que não são potências de 2 (12, 20, 24...), com as verificações do Stata: matriz quadrada, H'H = nI, pelo menos tantas colunas quantos estratos, 2 UPAs por estrato. Sugestão de @skolenik na [#137](https://github.com/yaskepalhares/opendta/issues/137)
+- Conferido com o log do Stata 14: caso `2013` (ordens 12 e 20). Encontrado e corrigido no caminho: `fay()` no prefixo `svy` era ignorado sem aviso, o que dava os erros padrão do BRR sem o ajuste de Fay; o `e()` de `svy: mean`, `proportion`, `total` e `ratio` com replicação tem `e(N_reps)`, `e(b_brr)` e os demais resultados, na ordem do Stata
+
 ## Distribuição e documentação
 
 - [x] Licença MIT e avisos de licença dos componentes de terceiros
@@ -494,7 +499,14 @@ O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem 
 7. Importador dos dicionários de inquéritos do IBGE (PNS, POF, PNAD) e do layout do Vigitel: gera o `infile` e os rótulos de valores.
 8. Tamanho de amostra para inquéritos: efeito de desenho, não resposta, alocação ótima por estrato, conglomerados (ICC).
 9. Índices de desigualdade em saúde (índice de inclinação e índice relativo de desigualdade, índice de concentração) com `svy:`.
-10. Não resposta: ponderação pelo inverso da probabilidade de resposta, e `mi` compatível com `svyset`.
+10. Não resposta: ponderação pelo inverso da probabilidade de resposta, e `mi` compatível com `svyset`. Desenho proposto para o `mi` na [#136](https://github.com/yaskepalhares/opendta/issues/136) por @skolenik, a partir de Shao e Sitter (1996):
+    - **Uma imputação por réplica.** Os pesos de réplica guardados pelo `svyset` definem as imputações: a imputação *m* é calculada com o peso de réplica *m*; assim, M é igual ao número de réplicas e `mi impute, add()` é recusado.
+    - **Métodos.** Só bootstrap e BRR básico. Jackknife, SDR, bootstrap de médias (`bsn()`) e BRR de Fay param com erro, porque o método não vale para eles.
+    - **Dados.** Só o estilo `flong`, já que cada imputação precisa do seu próprio peso em todas as observações. O `mi update` precisa aceitar um peso que muda entre as imputações.
+    - **Estimação.** `mi estimate: svy:` ajusta cada imputação com o seu peso de réplica, nunca com o peso principal. A estimativa pontual é a média das réplicas.
+    - **Variância.** A variância entre réplicas é o padrão, como no artigo; as regras de Rubin são uma opção. A variância entre réplicas já inclui a variância amostral; por isso, somar a variância dentro das imputações pode contá-la duas vezes, e uma simulação decide como documentar isso.
+    - **Graus de liberdade.** Os do desenho, ou o menor entre os do desenho e os de Rubin quando se usam as regras de Rubin.
+    - **Validação.** Cobertura em simulações com população conhecida, e os mesmos passos programados no R com o `survey`, já que o Stata 14 não tem equivalente.
 11. Escalas e índices com pesos: alfa de Cronbach e ômega, análise fatorial e TRI ponderadas (depois dos blocos 8 e 11), e escores de segurança alimentar e de dieta (EBIA, NOVA, adequação da dieta).
 12. Padronização direta e indireta com o desenho amostral, e tendências entre inquéritos (*joinpoint*/APC), com testes de diferença entre domínios e correção para comparações múltiplas.
 

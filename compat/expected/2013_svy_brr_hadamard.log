@@ -1,0 +1,322 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2013_svy_brr_hadamard.log
+  log type:  text
+ opened on:  23 Dec 2026, 20:03:02
+
+. * Phase 45: svy brr with Hadamard matrices of the orders that are not powers of 2 (issue #137)
+. clear
+
+. set obs 240
+number of observations (_N) was 0, now 240
+
+. gen estrato = ceil(_n/20)
+
+. gen upa = ceil(_n/10)
+
+. gen peso = 50 + mod(_n, 7)*10
+
+. gen x = mod(_n*7, 11)
+
+. gen y = 10 + .5*x + mod(_n*_n, 13) + mod(upa, 5)
+
+. svyset upa [pweight=peso], strata(estrato) vce(brr)
+
+      pweight: peso
+          VCE: brr
+          MSE: off
+  Single unit: missing
+     Strata 1: estrato
+         SU 1: upa
+        FPC 1: <zero>
+
+. * order 12, Paley construction with the squares modulo 11 (1, 3, 4, 5 and 9)
+. matrix h12 = J(12, 12, 1)
+
+. forvalues i = 2/12 {
+  2.     forvalues j = 2/12 {
+  3.         local d = mod(`j' - `i', 11)
+  4.         matrix h12[`i', `j'] = cond(inlist(`d', 1, 3, 4, 5, 9), 1, -1)
+  5.     }
+  6. }
+
+. matrix hh = h12'*h12
+
+. matrix list h12
+
+h12[12,12]
+      c1   c2   c3   c4   c5   c6   c7   c8   c9  c10  c11  c12
+ r1    1    1    1    1    1    1    1    1    1    1    1    1
+ r2    1   -1    1   -1    1    1    1   -1   -1   -1    1   -1
+ r3    1   -1   -1    1   -1    1    1    1   -1   -1   -1    1
+ r4    1    1   -1   -1    1   -1    1    1    1   -1   -1   -1
+ r5    1   -1    1   -1   -1    1   -1    1    1    1   -1   -1
+ r6    1   -1   -1    1   -1   -1    1   -1    1    1    1   -1
+ r7    1   -1   -1   -1    1   -1   -1    1   -1    1    1    1
+ r8    1    1   -1   -1   -1    1   -1   -1    1   -1    1    1
+ r9    1    1    1   -1   -1   -1    1   -1   -1    1   -1    1
+r10    1    1    1    1   -1   -1   -1    1   -1   -1    1   -1
+r11    1   -1    1    1    1   -1   -1   -1    1   -1   -1    1
+r12    1    1   -1    1    1    1   -1   -1   -1    1   -1   -1
+
+. matrix list hh
+
+symmetric hh[12,12]
+      c1   c2   c3   c4   c5   c6   c7   c8   c9  c10  c11  c12
+ c1   12
+ c2    0   12
+ c3    0    0   12
+ c4    0    0    0   12
+ c5    0    0    0    0   12
+ c6    0    0    0    0    0   12
+ c7    0    0    0    0    0    0   12
+ c8    0    0    0    0    0    0    0   12
+ c9    0    0    0    0    0    0    0    0   12
+c10    0    0    0    0    0    0    0    0    0   12
+c11    0    0    0    0    0    0    0    0    0    0   12
+c12    0    0    0    0    0    0    0    0    0    0    0   12
+
+. svy, hadamard(h12): mean y
+(running mean on estimation sample)
+
+BRR replications (12)
+----+--- 1 ---+--- 2 ---+--- 3 ---+--- 4 ---+--- 5 
+............
+
+Survey: Mean estimation
+
+Number of strata =      12        Number of obs   =        240
+Number of PSUs   =      24        Population size =     19,170
+                                  Replications    =         12
+                                  Design df       =         11
+
+--------------------------------------------------------------
+             |                 BRR
+             |       Mean   Std. Err.     [95% Conf. Interval]
+-------------+------------------------------------------------
+           y |    20.6132   .3965531      19.74039    21.48601
+--------------------------------------------------------------
+
+. ereturn list
+
+scalars:
+      e(N_strata_omit) =  0
+             e(census) =  0
+             e(N_over) =  1
+             e(stages) =  1
+               e(df_r) =  11
+             e(N_reps) =  12
+          e(N_misreps) =  0
+               e(rank) =  1
+               e(k_eq) =  1
+              e(k_exp) =  0
+             e(k_eexp) =  1
+            e(k_extra) =  0
+                e(fay) =  0
+              e(N_pop) =  19170
+          e(singleton) =  0
+           e(N_strata) =  12
+              e(N_psu) =  24
+                  e(N) =  240
+
+macros:
+            e(cmdline) : "svy , hadamard(h12): mean y"
+                e(cmd) : "mean"
+             e(prefix) : "svy"
+            e(cmdname) : "mean"
+            e(command) : "mean y"
+               e(exp1) : "_b[y]"
+              e(title) : "Survey: Mean estimation"
+          e(estat_cmd) : "svy_estat"
+                e(su1) : "upa"
+            e(strata1) : "estrato"
+               e(wexp) : "= peso"
+              e(wtype) : "pweight"
+            e(vcetype) : "BRR"
+                e(vce) : "brr"
+             e(depvar) : "Mean"
+         e(singleunit) : "missing"
+               e(wvar) : "peso"
+       e(marginsnotok) : "_ALL"
+            e(varlist) : "y"
+         e(properties) : "b V"
+
+matrices:
+                  e(b) :  1 x 1
+                  e(V) :  1 x 1
+              e(b_brr) :  1 x 1
+              e(error) :  1 x 1
+                 e(_N) :  1 x 1
+              e(V_srs) :  1 x 1
+            e(_N_subp) :  1 x 1
+
+functions:
+             e(sample)   
+
+. svy, hadamard(h12) mse: mean y
+(running mean on estimation sample)
+
+BRR replications (12)
+----+--- 1 ---+--- 2 ---+--- 3 ---+--- 4 ---+--- 5 
+............
+
+Survey: Mean estimation
+
+Number of strata =      12        Number of obs   =        240
+Number of PSUs   =      24        Population size =     19,170
+                                  Replications    =         12
+                                  Design df       =         11
+
+--------------------------------------------------------------
+             |                BRR *
+             |       Mean   Std. Err.     [95% Conf. Interval]
+-------------+------------------------------------------------
+           y |    20.6132   .4002949      19.73215    21.49424
+--------------------------------------------------------------
+
+. svy, hadamard(h12) fay(.5): mean y
+(running mean on estimation sample)
+
+BRR replications (12)
+----+--- 1 ---+--- 2 ---+--- 3 ---+--- 4 ---+--- 5 
+............
+
+Survey: Mean estimation
+
+Number of strata =      12        Number of obs   =        240
+Number of PSUs   =      24        Population size =     19,170
+                                  Replications    =         12
+                                  Design df       =         11
+
+--------------------------------------------------------------
+             |                 BRR
+             |       Mean   Std. Err.     [95% Conf. Interval]
+-------------+------------------------------------------------
+           y |    20.6132   .3957934      19.74206    21.48433
+--------------------------------------------------------------
+
+. svy, hadamard(h12): regress y x
+(running regress on estimation sample)
+
+BRR replications (12)
+----+--- 1 ---+--- 2 ---+--- 3 ---+--- 4 ---+--- 5 
+............
+
+Survey: Linear regression
+
+Number of strata   =        12                  Number of obs     =        240
+Number of PSUs     =        24                  Population size   =     19,170
+                                                Replications      =         12
+                                                Design df         =         11
+                                                F(   1,     11)   =      49.43
+                                                Prob > F          =     0.0000
+                                                R-squared         =     0.1304
+
+------------------------------------------------------------------------------
+             |                 BRR
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   .5526664    .078609     7.03   0.000     .3796492    .7256837
+       _cons |   17.83314   .4375941    40.75   0.000     16.87001    18.79628
+------------------------------------------------------------------------------
+
+. * fewer columns than strata, not a Hadamard matrix, unknown matrix
+. matrix h4 = (1, 1, 1, 1 \ 1, -1, 1, -1 \ 1, 1, -1, -1 \ 1, -1, -1, 1)
+
+. capture noisily svy, hadamard(h4): mean y
+too few columns in matrix specified in hadamard() option
+
+. display _rc
+198
+
+. matrix bad = h12
+
+. matrix bad[2, 2] = -bad[2, 2]
+
+. capture noisily svy, hadamard(bad): mean y
+option hadamard() requires a Hadamard matrix
+
+. display _rc
+459
+
+. matrix ones = J(12, 12, 1)
+
+. capture noisily svy, hadamard(ones): mean y
+option hadamard() requires a Hadamard matrix
+
+. display _rc
+459
+
+. matrix two = 2*h12
+
+. capture noisily svy, hadamard(two): mean y
+option hadamard() requires a Hadamard matrix
+
+. display _rc
+459
+
+. matrix rect = h12[1..12, 1..11]
+
+. capture noisily svy, hadamard(rect): mean y
+option hadamard() requires a square matrix
+
+. display _rc
+459
+
+. capture noisily svy, hadamard(nosuch): mean y
+matrix nosuch not found
+
+. display _rc
+111
+
+. * order 20 for the 12 strata: more replicates than strata; squares modulo 19
+. matrix h20 = J(20, 20, 1)
+
+. forvalues i = 2/20 {
+  2.     forvalues j = 2/20 {
+  3.         local d = mod(`j' - `i', 19)
+  4.         matrix h20[`i', `j'] = cond(inlist(`d', 1, 4, 5, 6, 7, 9, 11, 16, 17), 1, -1)
+  5.     }
+  6. }
+
+. svy, hadamard(h20): mean y
+(running mean on estimation sample)
+
+BRR replications (20)
+----+--- 1 ---+--- 2 ---+--- 3 ---+--- 4 ---+--- 5 
+....................
+
+Survey: Mean estimation
+
+Number of strata =      12        Number of obs   =        240
+Number of PSUs   =      24        Population size =     19,170
+                                  Replications    =         20
+                                  Design df       =         19
+
+--------------------------------------------------------------
+             |                 BRR
+             |       Mean   Std. Err.     [95% Conf. Interval]
+-------------+------------------------------------------------
+           y |    20.6132   .3959757      19.78441    21.44198
+--------------------------------------------------------------
+
+. display e(N_reps) " " e(df_r)
+20 19
+
+. * three PSUs in a stratum
+. replace upa = 100 + mod(_n, 3) in 1/20
+(20 real changes made)
+
+. capture noisily svy, hadamard(h12): mean y
+brr requires that all strata have 2 PSUs
+
+. display _rc
+459
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2013_svy_brr_hadamard.log
+  log type:  text
+ closed on:  23 Dec 2026, 20:03:03
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

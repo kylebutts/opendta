@@ -210,9 +210,7 @@ def cmd_svyset(s: "Session", args: str) -> None:
             main = str(o[key]).split(",")[0]
             setattr(d, key, " ".join(s.expand_varlist(main)))
     if o.get("fay"):
-        d.fay = float(o["fay"])
-        if not 0 <= d.fay < 2 or d.fay == 1:
-            raise StataError(198, "fay() must be in [0, 2) and not 1")   # VERIFY
+        d.fay = _fay(o["fay"])
     if o.get("bsn"):
         d.bsn = float(o["bsn"])
     d.mse = bool(o.get("mse"))
@@ -280,21 +278,18 @@ def require_design(s: "Session") -> Design:
 # structure of the design in the sample
 # ---------------------------------------------------------------------------
 
-def _hadamard(r: int) -> np.ndarray:
-    """Hadamard matrix of order r (power of 2, Sylvester construction).
-    VERIFY: Stata also uses orders 12, 20, 24...; here, the smallest
-    power of 2 that covers the strata."""
-    H = np.array([[1.0]])
-    while H.shape[0] < r:
-        H = np.block([[H, H], [H, -H]])
-    return H
+def _fay(text) -> float:
+    f = float(text)
+    if not 0 <= f < 2 or f == 1:
+        raise StataError(198, "fay() must be in [0, 2) and not 1")   # VERIFY
+    return f
 
 
 class DesignData:
     """Weights, strata and PSUs of the observations in `mask` (design sample)."""
 
     def __init__(self, s: "Session", d: Design, mask: np.ndarray, vce: str | None = None, mse: bool | None = None,
-                 hadamard=False):
+                 hadamard=False, fay: float | None = None):
         ds = s.data
         self.d = d
         self.s = s
@@ -306,6 +301,7 @@ class DesignData:
         mask = mask & (strata < SYS) & (psu < SYS)
         self.vce = (vce or d.vce or "linearized")
         self.mse = d.mse if mse is None else mse
+        self.fay = d.fay if fay is None else fay
         self.rep_vars = d.repweights if self.vce == d.vce else []
         self.hadamard = hadamard or None
         if hadamard is not False and self.vce == "brr" and not self.rep_vars and not hadamard:
@@ -348,11 +344,7 @@ class DesignData:
             if self.rep is not None:
                 nrep = self.rep.shape[1]
             elif self.hadamard:
-                from ..commands.matrix import get_matrix
-                try:
-                    nrep = np.asarray(get_matrix(s, str(self.hadamard).strip()).data).shape[0]
-                except StataError:
-                    nrep = None
+                nrep = len(self.hadamard_matrix())
             self.df = (nrep - 1) if nrep else self.n_psu - self.n_strata     # VERIFY with brrweight()
         else:
             self.df = self.n_psu - self.n_strata
@@ -437,6 +429,23 @@ class DesignData:
         return {"linearized": "Linearized", "jackknife": "Jackknife", "brr": "BRR", "bootstrap": "Bootstrap",
                 "sdr": "SDR"}[self.vce]
 
+    def hadamard_matrix(self) -> np.ndarray:
+        """The matrix of hadamard(), of any order as long as H'H = nI; Stata's checks and
+        messages (compat 2013)."""
+        from ..commands.matrix import get_matrix
+        psus = np.unique(np.column_stack([self.h_inv, self.u_inv]), axis=0)
+        if np.any(np.bincount(psus[:, 0], minlength=self.n_strata) != 2):
+            raise StataError(459, "brr requires that all strata have 2 PSUs")
+        H = np.asarray(get_matrix(self.s, str(self.hadamard).strip()).data, dtype=float)
+        n = len(H)
+        if H.shape[1] != n:
+            raise StataError(459, "option hadamard() requires a square matrix")
+        if np.any(np.abs(H) != 1) or np.any(H.T @ H != n * np.eye(n)):
+            raise StataError(459, "option hadamard() requires a Hadamard matrix")
+        if n < self.n_strata:
+            raise StataError(198, "too few columns in matrix specified in hadamard() option")
+        return H
+
     def replicates(self):
         """Yields (replicate weights, stratum, multiplier) for the method."""
         w = self.w
@@ -460,16 +469,9 @@ class DesignData:
                     yield ww, h, (nh - 1) / nh
             return
         if self.vce == "brr":
-            counts = np.bincount(psu_h, minlength=self.n_strata)
-            if np.any(counts != 2):
-                raise StataError(459, "BRR requires 2 PSUs per stratum")   # VERIFY
-            from ..commands.matrix import get_matrix
-            H = np.asarray(get_matrix(self.s, str(self.hadamard).strip()).data, dtype=float)
-            if H.shape[1] < self.n_strata:
-                raise StataError(198, "Hadamard matrix has too few columns")   # VERIFY
-            R = H.shape[0]
-            fay = self.d.fay
-            for r in range(R):
+            H = self.hadamard_matrix()
+            fay = self.fay
+            for r in range(len(H)):
                 ww = w.copy()
                 for h in range(self.n_strata):
                     units = np.nonzero(psu_h == h)[0]
@@ -510,6 +512,7 @@ class DesignData:
         # and [R] jackknife) — compat 0602
         T = np.array(thetas).astype(np.float32).astype(float)
         R = len(T)
+        self.reps = T
         k = len(theta0)
         ok = ~np.isnan(T).any(axis=1)
         if self.vce == "jackknife":
@@ -537,7 +540,7 @@ class DesignData:
         D = Tg - c
         S = D.T @ D
         if self.vce == "brr":
-            return S / (len(Tg) * (1 - self.d.fay) ** 2), R
+            return S / (len(Tg) * (1 - self.fay) ** 2), R
         if self.vce == "bootstrap":
             return self.d.bsn / len(Tg) * S, R
         if self.vce == "sdr":
@@ -561,7 +564,7 @@ class SurveyEngine:
         p = req.p
         all_obs = np.ones(s.data.nobs, bool) if not p.if_ and not p.in_ else touse(s, p)
         self.dd = dd = DesignData(s, d, all_obs, vce=so.get("vce"), mse=so.get("mse"),
-                                  hadamard=so.get("hadamard"))
+                                  hadamard=so.get("hadamard"), fay=so.get("fay"))
         self.subpop = subpop_mask(s, str(so["subpop"])) if so.get("subpop") else None
         s.output.write(f"\n(running {req.stat} on estimation sample)\n", "text")
         # scores outside the sample (or subpop) are zero, but the design counts all PSUs
@@ -628,11 +631,20 @@ class SurveyEngine:
                     ("N_strata", float(dd.n_strata)), ("N_over", float(len(fit.groups) if over else 1)),
                     ("N", float(self.n_sample)), ("stages", 1.0), ("k_eq", 1.0),
                     ("rank", float(np.linalg.matrix_rank(V)) if V.size else 0.0)]
+        if dd.replicated:
+            # e() of the replication methods (compat 2013 for brr; VERIFY the others)
+            sc = dict(scalars)
+            ok = ~np.isnan(dd.reps).any(axis=1)
+            new = {"N_reps": float(len(ok)), "N_misreps": float((~ok).sum()), "k_exp": 0.0, "k_eexp": float(k),
+                   "k_extra": 0.0, "fay": dd.fay if dd.vce == "brr" else None}
+            order = ["N_strata_omit", "census", "N_over", "stages", "N_subpop", "N_sub", "df_r", "N_reps", "N_misreps",
+                     "rank", "k_eq", "k_exp", "k_eexp", "k_extra", "fay", "N_pop", "singleton", "N_strata", "N_psu", "N"]
+            scalars = [(n, v) for n in order if (v := {**sc, **new}.get(n)) is not None]
         cmdtxt = f"{stat} {req.args.strip()}".strip()
         opts = self.svyopts.strip()
-        macros = [("cmdline", f"svy{', ' + opts if opts else ' '}: {cmdtxt}"),
+        macros = [("cmdline", f"svy {', ' + opts if opts else ''}: {cmdtxt}"),
                   ("cmd", stat), ("prefix", "svy"), ("cmdname", stat),
-                  ("command", cmdtxt if "," in cmdtxt else cmdtxt + ","),
+                  ("command", cmdtxt if "," in cmdtxt or dd.replicated else cmdtxt + ","),
                   ("title", f"Survey: {req.info.title}"), ("vcetype", dd.vcetype), ("vce", dd.vce),
                   ("estat_cmd", "svy_estat"), ("varlist", " ".join(req.allv))]
         if over:
@@ -660,6 +672,15 @@ class SurveyEngine:
                 ("_N_strata_certain", Matrix(np.zeros((1, 1)))), ("_N_strata_single", Matrix(np.zeros((1, 1)))),
                 ("_N_strata", Matrix(np.array([[float(dd.n_strata)]]))),
                 ("error", Matrix(np.zeros((1, k)), ["r1"], list(cn)))]
+        if dd.replicated:
+            macros += [(f"exp{j}", f"_b[{c}]") for j, c in enumerate(cn, 1)]
+            order = ["cmdline", "cmd", "prefix", "cmdname", "command", *(f"exp{j}" for j in range(1, k + 1)), "title",
+                     "estat_cmd", "su1", "strata1", "fpc1", "wexp", "wtype", "vcetype", "vce", "depvar", "singleunit",
+                     "wvar", "marginsnotok", "over_namelist", "over_labels", "over", "subpop", "varlist", "properties"]
+            macros = [(n, v) for n in order if (v := dict(macros).get(n)) is not None]
+            mm = dict(mats)
+            mats = [(f"b_{dd.vce}", Matrix(np.nanmean(dd.reps, axis=0)[None, :], ["r1"], list(cn)))]
+            mats += [(n, mm[n]) for n in ("error", "_N", "V_srs", "_N_subp")]
         post(s, est, scalars, macros, dd.mask.copy(), extra_mats=mats)
 
 
@@ -686,6 +707,8 @@ def parse_svy_opts(text: str) -> dict:
                       "boot": "bootstrap"}.get(v, v)
     if so.get("mse"):
         out["mse"] = True
+    if so.get("fay"):
+        out["fay"] = _fay(so["fay"])
     out["hadamard"] = str(so["hadamard"]) if so.get("hadamard") else None
     return out
 

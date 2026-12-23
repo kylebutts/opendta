@@ -43,7 +43,7 @@ sampled without replacement (an FPC is set).
 With {cmd:vce(linearized)}, variances come from Taylor linearization. The
 replication methods recompute the estimates for each replicate:
 {cmd:jackknife} deletes one PSU at a time (or uses {cmd:jkrweight()});
-{cmd:brr} uses a Hadamard matrix with two PSUs per stratum (or
+{cmd:brr} uses the matrix in {cmd:hadamard()} with two PSUs per stratum (or
 {cmd:brrweight()}), with Fay's adjustment {cmd:fay()}; {cmd:bootstrap} and
 {cmd:sdr} use the replicate weights in {cmd:bsrweight()} and
 {cmd:sdrweight()}. With {cmd:mse}, deviations are taken from the full-sample
@@ -57,9 +57,10 @@ variance relative to sampling with replacement).
 {title:OpenDTA notes}
 
 {pstd}
-BRR without replicate weights uses Hadamard matrices of order 4, 8, 16...
-Stata may use other orders (12, 20...), giving a different number of
-replicates for some numbers of strata.
+BRR without {cmd:brrweight()} needs {cmd:svy, hadamard(}{it:matname}{cmd:):}. The
+matrix may have any order (4, 8, 12, 16, 20...) not below the number of
+strata, with entries 1 and -1 and H'H = nI; its order is the number of
+replicates.
 
 {pstd}
 {cmd:svydes} is the earlier name of {cmd:svydescribe}.

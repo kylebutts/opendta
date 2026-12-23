@@ -49,7 +49,7 @@ The application icon ("Table") has a light (default) and a dark version, chosen 
 
 ## Publishing a version
 
-1. Update the version in `src/opendta/__init__.py` and `pyproject.toml` (they must match the tag).
+1. Update the version in `src/opendta/__init__.py` and `pyproject.toml` (they must match the tag). Write the notes in `.github/release-notes.md`, in both languages: each item credits who reported or contributed it, with a link to the issue or pull request, and a short Thanks section names them.
 2. Merge the pull request into `main`.
 3. Push a tag:
    ```bash

@@ -49,7 +49,7 @@ O ícone do aplicativo ("Tabela") tem versão clara (padrão) e escura, escolhid
 
 ## Publicar uma versão
 
-1. Atualize a versão em `src/opendta/__init__.py` e em `pyproject.toml` (as duas precisam coincidir com a tag).
+1. Atualize a versão em `src/opendta/__init__.py` e em `pyproject.toml` (as duas precisam coincidir com a tag). Escreva as notas em `.github/release-notes.md`, nos dois idiomas: cada item credita quem relatou ou enviou a mudança, com link para a issue ou o pull request, e uma breve seção de agradecimentos cita essas pessoas.
 2. Faça o merge do pull request no `main`.
 3. Envie uma tag:
    ```bash

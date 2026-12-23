@@ -1,5 +1,20 @@
 **English** · [Português](#português)
 
+## What's new in 0.14.2
+
+Fixes:
+
+- `confirm variable` works in all its forms (`new`, `numeric`, `string`, a storage type, `exact`), and so do `confirm existence`, `matrix`, `scalar` and `format`. They always failed with r(198), so do-files with `capture confirm` took the wrong branch without a message. Reported by @michaelradhuber in [#130](https://github.com/yaskepalhares/opendta/issues/130).
+- `regress` with an exact fit (zero residuals) shows F and the standard errors as missing, as Stata does, instead of stopping with an internal error. Reported by @NakliTechie in [#128](https://github.com/yaskepalhares/opendta/issues/128).
+- `mixed` names the random-effects equations in `e(b)` as Stata does (`lns1_1_1`, `atr1_1_1_2`). A do-file that used the old names (`lns1_1`) must be updated. Reported by @michaelradhuber in [#129](https://github.com/yaskepalhares/opendta/issues/129).
+- `swilk` with tied values, `kwallis`, `cii` and `ttesti` follow Stata 14 more closely, and so do `mi estimate` and `mi impute chained`.
+
+### Thanks
+
+Thanks to @michaelradhuber and @NakliTechie for the reports, with do-files that reproduce each problem, that led to these fixes.
+
+**Full changelog**: https://github.com/yaskepalhares/opendta/compare/v0.14.1...v0.14.2
+
 ## What's new in 0.14.1
 
 Fixes:
@@ -97,6 +112,21 @@ Personal study project, released under the MIT License. Stata is a registered tr
 ---
 
 ## Português
+
+### Novidades da 0.14.2
+
+Correções:
+
+- `confirm variable` funciona em todas as formas (`new`, `numeric`, `string`, um tipo de armazenamento, `exact`), assim como `confirm existence`, `matrix`, `scalar` e `format`. Antes falhavam sempre com r(198), e do-files com `capture confirm` seguiam pelo ramo errado sem aviso. Relatado por @michaelradhuber em [#130](https://github.com/yaskepalhares/opendta/issues/130).
+- `regress` com ajuste exato (resíduos zero) mostra F e os erros-padrão como ausentes, como o Stata, em vez de parar com um erro interno. Relatado por @NakliTechie em [#128](https://github.com/yaskepalhares/opendta/issues/128).
+- `mixed` dá às equações dos efeitos aleatórios em `e(b)` os nomes do Stata (`lns1_1_1`, `atr1_1_1_2`). Um do-file que usava os nomes antigos (`lns1_1`) precisa ser atualizado. Relatado por @michaelradhuber em [#129](https://github.com/yaskepalhares/opendta/issues/129).
+- `swilk` com valores empatados, `kwallis`, `cii` e `ttesti` seguem o Stata 14 mais de perto, assim como `mi estimate` e `mi impute chained`.
+
+#### Agradecimentos
+
+Agradecemos a @michaelradhuber e @NakliTechie pelos relatos, com do-files que reproduzem cada problema, que levaram a estas correções.
+
+**Lista completa de mudanças**: https://github.com/yaskepalhares/opendta/compare/v0.14.1...v0.14.2
 
 ### Novidades da 0.14.1
 

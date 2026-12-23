@@ -441,6 +441,11 @@ One tile per area of [Missing for 1.0](#missing-for-10): its size is the number 
 - [x] Commands: `bsqreg`, `iqreg` and `sqreg`; the pk suite (`pkexamine`, `pksumm`, `pkcollapse`, `pkshape`, `pkcross`, `pkequiv`); `forecast` (`create`, `estimates`, `identity`, `exogenous`, `adjust`, `solve`, `describe`, `list`, `query`, `drop`, `clear`); `estat vif`; `robvar`, `sfrancia`, `sdtesti`, `qqplot` and `qladder`; `mkmat`, `svmat`, `numlist`, `rcof`, `fvset`, `bsample`, `hexdump`, `aorder`, `move`, `renpfix`, `numlabel`, `query` and `set_defaults`; the earlier names `hettest`, `ovtest`, `lstat`, `vif`, `treatreg`, `svydes`, `svylc` and `prop`. Code in `core/pk.py`, `core/basestats.py`, `estimation/qregfam.py`, `estimation/forecast.py` and new modules in `commands/`; tests in `tests/test_functions_more.py` and `tests/test_commands_more.py`
 - Checked against the Stata 14 logs of cases `2001` to `2007` (do-files of a Vigitel analysis). Found and fixed on the way: `creturn list` with Stata's groups, rows and annotations and the remaining `c()` values; `input` reads `.5`; `tabulate` widens the label column to 39 (one-way) and 21 (two-way) characters; `tabstat, by()` with one variable puts the statistics in columns and cuts labels at `labelwidth(16)`; `compress` keeps numeric formats; `use` with a varlist keeps the sort order only up to the first variable not read and leaves `c(changed)` at 0; the batch log is the unnamed log; `pwcompare` after `svy:`. Still `VERIFY` (case `2008`, waiting for its Stata log): the layouts of the new commands, `query` beyond `memory`, the bootstrap headers, the pk measures and the `forecast` defaults.
 
+## Phase 45: BRR with Hadamard matrices of any order ✅
+
+- [x] `svy brr` with `hadamard()` matrices of the orders that are not powers of 2 (12, 20, 24...), with Stata's checks: square matrix, H'H = nI, at least as many columns as strata, 2 PSUs per stratum. Suggested by @skolenik in [#137](https://github.com/yaskepalhares/opendta/issues/137)
+- Checked against the Stata 14 log: case `2013` (orders 12 and 20). Found and fixed on the way: `fay()` in the `svy` prefix was ignored without a message, which gave the standard errors of BRR without Fay's adjustment; `e()` of `svy: mean`, `proportion`, `total` and `ratio` with replication has `e(N_reps)`, `e(b_brr)` and the other results, in Stata's order
+
 ## Distribution and documentation
 
 - [x] MIT License and license notices for third-party components
@@ -494,7 +499,14 @@ What comes once every command of Stata 14 is covered, in priority order. These a
 7. Importer for the survey dictionaries of IBGE (PNS, POF, PNAD) and Vigitel layouts: generates the `infile` and the value labels.
 8. Sample size for surveys: design effect, non-response, optimal allocation by stratum, clusters (ICC).
 9. Health inequality indices (slope and relative index of inequality, concentration index) with `svy:`.
-10. Non-response: inverse probability weighting, and `mi` consistent with `svyset`.
+10. Non-response: inverse probability weighting, and `mi` consistent with `svyset`. Design proposed for `mi` in [#136](https://github.com/yaskepalhares/opendta/issues/136) by @skolenik, after Shao and Sitter (1996):
+    - **One imputation per replicate.** The replicate weights stored by `svyset` define the imputations: imputation *m* is computed with replicate weight *m*, so M equals the number of replicates and `mi impute, add()` is refused.
+    - **Methods.** Bootstrap and basic BRR only. The jackknife, SDR, the mean bootstrap (`bsn()`) and Fay's BRR stop with an error, because the method does not hold for them.
+    - **Data.** Style `flong` only, since each imputation needs its own weight for every observation. `mi update` must accept a weight that changes between imputations.
+    - **Estimation.** `mi estimate: svy:` fits each imputation with its own replicate weight, never with the main weight. The point estimate is the mean over the replicates.
+    - **Variance.** The variance between replicates is the default, as in the paper; Rubin's rules are an option. The variance between replicates already carries the sampling variance, so adding the within-imputation variance may count it twice; a simulation decides how to document this.
+    - **Degrees of freedom.** Those of the design, or the smaller of the design's and Rubin's when Rubin's rules are used.
+    - **Validation.** Coverage in simulations with a known population, and the same steps programmed in R with `survey`, since Stata 14 has no counterpart.
 11. Scales and indices with weights: Cronbach's alpha and omega, weighted factor analysis and IRT (after blocks 8 and 11), and food-security and diet scores (EBIA, NOVA, diet adequacy).
 12. Direct and indirect standardization with the survey design, and trends across surveys (joinpoint/APC), with tests of differences between domains and multiple-comparison corrections.
 

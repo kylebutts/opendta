@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 from scipy import stats as st
 
-from opendta.commands.nptests import _royston, _sk_z
-from opendta.core.basestats import shapiro_wilk
+from opendta.commands.nptests import _sk_z
+from opendta.core.basestats import shapiro_wilk, shapiro_wilk_p
 
 DATA = """clear
 set seed 801
@@ -64,7 +64,7 @@ def test_signrank_small_example(run):
 
 def test_swilk_royston_manual_example():
     # example from manual [R] swilk (auto.dta, mpg): W = 0.94821, n = 74
-    W, V, z, p = _royston(0.94821, 74)
+    V, z, p = shapiro_wilk_p(0.94821, 74)
     assert round(V, 3) == pytest.approx(3.335, abs=0.002)
     assert round(z, 3) == pytest.approx(2.627, abs=0.002)
     assert p == pytest.approx(0.0043, abs=0.0001)
@@ -85,11 +85,19 @@ def test_swilk_ties(run):
     assert run.session.r["W"] == pytest.approx(.9744919259328209, rel=1e-14)
     run("swilk mpg, noties")
     assert run.session.r["W"] == pytest.approx(st.shapiro(_col(run, "mpg")).statistic, abs=1e-7)
-    # few observations and ties in one tail: finite
-    assert 0 < shapiro_wilk(np.array([1., 1., 3., 4.])) <= 1
-    assert 0 < shapiro_wilk(np.array([1., 2., 2., 4.])) <= 1
-    run("gen one = 1\nswilk one\nreturn list")
-    assert run.session.r["W"] == 1 and run.eval("missing(r(z))") == 1
+    # few observations and ties in one tail (compat 2009 and 2014)
+    assert shapiro_wilk(np.array([1., 1., 3., 4.])) == pytest.approx(.9733686122240441, rel=1e-14)
+    assert np.isnan(shapiro_wilk(np.array([1., 2., 2., 4.])))
+    assert "no observations" in run("gen one = 1\ncapture noisily swilk one")
+
+
+@pytest.mark.parametrize("n, W, V, z, p", [      # compat 2009: W, V, z and p of Stata 14
+    (3, .9932432432432433, .1008665759365134, -1.006195055799272, .8428391249754914),
+    (4, .9908953835858534, .1049994464427201, -1.774508536017166, .9620104642932021),
+    (11, .9683912831398719, .5117749271554206, -1.125646242040374, .8698423566883459),
+])
+def test_swilk_p_few_observations(n, W, V, z, p):
+    assert shapiro_wilk_p(W, n) == pytest.approx((V, z, p), rel=1e-12)
 
 
 def test_immediate_layout(run):

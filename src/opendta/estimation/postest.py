@@ -28,7 +28,7 @@ SYS = M.SYSMISS
 
 def replay(s: "Session", cmd: str, args: str) -> None:
     est = current(s)
-    if est.cmd != cmd:
+    if est.cmd != cmd or getattr(est, "mi", None):      # after mi estimate, only mi estimate redisplays
         raise StataError(301, "last estimates not found")
     o = match_options(args.lstrip(", "), {"level": 1, "noheader": 6, "notable": 5}) \
         if args.strip(" ,") else {}
@@ -447,7 +447,7 @@ def _wald(s: "Session", est: Estimates, cons: list[tuple[dict, float]], *, heade
             out.write(f" ({i + 1:>2})  {_ctext(est, coef, rv)}\n", "text")
     # dependent/omitted constraints
     V = est.V
-    if est.cmd == "regress" and est.extra.get("rss") == 0 and not V.any():
+    if est.cmd == "regress" and getattr(est, "extra", {}).get("rss") == 0 and not V.any():
         # after an exact fit F is missing (compat 2012)
         q, dfr = len(cons), int(est.df_r)
         out.write(f"\n{f'F({q:>3},{dfr:>6}) =':>22}", "text")

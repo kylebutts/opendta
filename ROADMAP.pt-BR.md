@@ -446,6 +446,13 @@ Um bloco por área de [Faltam para a 1.0](#faltam-para-a-10): o tamanho é o nú
 - [x] `svy brr` com matrizes em `hadamard()` de ordens que não são potências de 2 (12, 20, 24...), com as verificações do Stata: matriz quadrada, H'H = nI, pelo menos tantas colunas quantos estratos, 2 UPAs por estrato. Sugestão de @skolenik na [#137](https://github.com/yaskepalhares/opendta/issues/137)
 - Conferido com o log do Stata 14: caso `2013` (ordens 12 e 20). Encontrado e corrigido no caminho: `fay()` no prefixo `svy` era ignorado sem aviso, o que dava os erros padrão do BRR sem o ajuste de Fay; o `e()` de `svy: mean`, `proportion`, `total` e `ratio` com replicação tem `e(N_reps)`, `e(b_brr)` e os demais resultados, na ordem do Stata
 
+## Fase 46: `swilk` com empates e poucas observações, `mi` com variáveis categóricas ✅
+
+- [x] `swilk` igual ao Stata em todos os dígitos com empates (a soma de quadrados dos escores é tomada em torno da média), com 3 a 11 observações (`r(V)` é relativo à mediana de 1 - W sob normalidade; a distribuição exata para n = 3), com 2 observações e com variável constante
+- [x] `mi impute` com `logit`, `ologit` e `mlogit`: a variável termina como `byte` e entra nos outros modelos condicionais do `chained` e do `monotone` como variável de fator (`i.b`), na ordem de imputação; antes, os preditores de `ologit` e `mlogit` entravam de forma linear
+- [x] `mi estimate` com o `e()` do Stata: `e(b_mi)`, `e(V_mi)`, `e(rvi_mi)`, `e(pise_mi)`, `e(re_mi)`, os graus de liberdade e os resultados do comando que não variam entre as imputações; `e(b)` e `e(V)` só com `post`; variáveis de fator e pontos de corte na tabela como no próprio comando
+- Conferido com os logs do Stata 14: casos `2009`, `2010` e `2014`. Encontrado e corrigido no caminho: `test` depois de `mi estimate: regress` parava com um erro interno (desde a 0.14.2); `r(mean)` na sintaxe antiga do `cii` para proporções
+
 ## Distribuição e documentação
 
 - [x] Licença MIT e avisos de licença dos componentes de terceiros

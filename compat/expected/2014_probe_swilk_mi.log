@@ -1,0 +1,865 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2014_probe_swilk_mi.log
+  log type:  text
+ opened on:  23 Dec 2026, 20:11:45
+
+. * Phase 46: what the logs of 2009 and 2010 leave open: swilk with 3 observations and with ties in
+. * few observations, and mi impute and mi estimate with ordered and nominal variables.
+. version 14
+
+. clear
+
+. input a b c d e f g h k
+
+             a          b          c          d          e          f          g          h          k
+  1. 1 1 1 1 1 1 1 1 1
+  2. 2 2 1 2 1 2 1 1 1
+  3. 4 10 5 2 1 2 1 1 2
+  4. . . . 4 2 2 1 2 2
+  5. . . . . . 5 2 2 .
+  6. . . . . . 9 7 9 .
+  7. end
+
+. list
+
+     +------------------------------------+
+     | a    b   c   d   e   f   g   h   k |
+     |------------------------------------|
+  1. | 1    1   1   1   1   1   1   1   1 |
+  2. | 2    2   1   2   1   2   1   1   1 |
+  3. | 4   10   5   2   1   2   1   1   2 |
+  4. | .    .   .   4   2   2   1   2   2 |
+  5. | .    .   .   .   .   5   2   2   . |
+     |------------------------------------|
+  6. | .    .   .   .   .   9   7   9   . |
+     +------------------------------------+
+
+. display "=== swilk with 3 observations"
+=== swilk with 3 observations
+
+. foreach v of varlist a b c {
+  2.     capture noisily swilk `v'
+  3.     return list
+  4.     capture noisily swilk `v', noties
+  5.     return list
+  6. }
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           a |          3    0.96429      0.533    -0.350    0.63690
+
+scalars:
+                  r(p) =  .6368950578949204
+                  r(z) =  -.3501716463989625
+                  r(V) =  .5331519013787187
+                  r(W) =  .9642857142857143
+                  r(N) =  3
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           a |          3    0.96429      0.533    -0.350    0.63690
+
+scalars:
+                  r(p) =  .6368950578949204
+                  r(z) =  -.3501716463989625
+                  r(V) =  .5331519013787187
+                  r(W) =  .9642857142857143
+                  r(N) =  3
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           b |          3    0.83219      2.505     0.864    0.19389
+
+scalars:
+                  r(p) =  .1938917883172695
+                  r(z) =  .863643833878398
+                  r(V) =  2.505083591409597
+                  r(W) =  .8321917808219178
+                  r(N) =  3
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           b |          3    0.83219      2.505     0.864    0.19389
+
+scalars:
+                  r(p) =  .1938917883172695
+                  r(z) =  .863643833878398
+                  r(V) =  2.505083591409597
+                  r(W) =  .8321917808219178
+                  r(N) =  3
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           c |          3    0.75000      3.732         .    -0.00005
+
+scalars:
+                  r(p) =  -.0000460135647938
+                  r(z) =  .
+                  r(V) =  3.732063309651034
+                  r(W) =  .7499999999999999
+                  r(N) =  3
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           c |          3    0.75000      3.732         .    -0.00005
+
+scalars:
+                  r(p) =  -.0000460135647938
+                  r(z) =  .
+                  r(V) =  3.732063309651034
+                  r(W) =  .7499999999999999
+                  r(N) =  3
+
+. display "=== ties in few observations"
+=== ties in few observations
+
+. foreach v of varlist d e f g h k {
+  2.     capture noisily swilk `v'
+  3.     display _rc
+  4.     return list
+  5. }
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           d |          4    1.00000          .    10.000    0.00000
+0
+
+scalars:
+                  r(p) =  7.62755147136e-24
+                  r(z) =  9.9999
+                  r(V) =  .
+                  r(W) =  1
+                  r(N) =  4
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           e |          4    0.83824      1.865     0.877    0.19033
+0
+
+scalars:
+                  r(p) =  .1903269235986662
+                  r(z) =  .8766921950935925
+                  r(V) =  1.865479642909659
+                  r(W) =  .8382422274353882
+                  r(N) =  4
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           f |          6    0.87079      1.600     0.741    0.22939
+0
+
+scalars:
+                  r(p) =  .2293906896807541
+                  r(z) =  .7408549726950601
+                  r(V) =  1.600134389377043
+                  r(W) =  .8707945890760279
+                  r(N) =  6
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           g |          6    0.70620      3.638     2.448    0.00718
+0
+
+scalars:
+                  r(p) =  .0071810735079506
+                  r(z) =  2.448075717577312
+                  r(V) =  3.638499637370705
+                  r(W) =  .7062035264574071
+                  r(N) =  6
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           h |          6    0.63713      4.494     3.022    0.00126
+0
+
+scalars:
+                  r(p) =  .0012555370955281
+                  r(z) =  3.022003772033741
+                  r(V) =  4.493995649555968
+                  r(W) =  .6371251324599821
+                  r(N) =  6
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           k |          4    0.99978      0.002    -3.261    0.99944
+0
+
+scalars:
+                  r(p) =  .9994447428835457
+                  r(z) =  -3.260919856606672
+                  r(V) =  .0024866137777078
+                  r(W) =  .9997843830097856
+                  r(N) =  4
+
+. display "=== too few observations, constant"
+=== too few observations, constant
+
+. capture noisily swilk a if _n <= 2
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           a |          2          .          .         .          .
+
+. return list
+
+scalars:
+                  r(p) =  .
+                  r(z) =  .
+                  r(V) =  .
+                  r(W) =  .
+                  r(N) =  2
+
+. display _rc
+0
+
+. generate one = 1
+
+. capture noisily swilk a one b
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           a |          3    0.96429      0.533    -0.350    0.63690
+no observations
+
+. display _rc
+2000
+
+. return list
+
+. 
+. display "=== mi impute: ologit, mlogit and the conditional models"
+=== mi impute: ologit, mlogit and the conditional models
+
+. clear
+
+. set seed 2014
+
+. set obs 200
+number of observations (_N) was 0, now 200
+
+. generate x = runiform()
+
+. generate o = floor(3*runiform()) + 1
+
+. generate n = floor(3*runiform()) + 1
+
+. generate y = x + (runiform() < .5)
+
+. generate b = runiform() < .5
+
+. replace o = . in 1/10
+(10 real changes made, 10 to missing)
+
+. replace n = . in 5/34
+(30 real changes made, 30 to missing)
+
+. replace b = . in 20/39
+(20 real changes made, 20 to missing)
+
+. mi set flong
+
+. mi register imputed o n b
+(39 m=0 obs. now marked as incomplete)
+
+. mi impute mlogit n = x y, add(2) rseed(1)
+
+Univariate imputation                       Imputations =        2
+Multinomial logistic regression                   added =        2
+Imputed: m=1 through m=2                        updated =        0
+
+------------------------------------------------------------------
+                   |               Observations per m             
+                   |----------------------------------------------
+          Variable |   Complete   Incomplete   Imputed |     Total
+-------------------+-----------------------------------+----------
+                 n |        170           30        30 |       200
+------------------------------------------------------------------
+(complete + incomplete = total; imputed is the minimum across m
+ of the number of filled-in observations.)
+
+. describe o n b
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+o               float   %9.0g                 
+n               byte    %9.0g                 
+b               float   %9.0g                 
+
+. mi impute chained (mlogit) n (logit) b (ologit) o = x y, replace rseed(1)
+
+Conditional models:
+                 o: ologit o i.b i.n x y
+                 b: logit b i.o i.n x y
+                 n: mlogit n i.o i.b x y
+
+Performing chained iterations ...
+
+Multivariate imputation                     Imputations =        2
+Chained equations                                 added =        0
+Imputed: m=1 through m=2                        updated =        2
+
+Initialization: monotone                     Iterations =       20
+                                                burn-in =       10
+
+                 n: multinomial logistic regression
+                 b: logistic regression
+                 o: ordered logistic regression
+
+------------------------------------------------------------------
+                   |               Observations per m             
+                   |----------------------------------------------
+          Variable |   Complete   Incomplete   Imputed |     Total
+-------------------+-----------------------------------+----------
+                 n |        170           30        30 |       200
+                 b |        180           20        20 |       200
+                 o |        190           10        10 |       200
+------------------------------------------------------------------
+(complete + incomplete = total; imputed is the minimum across m
+ of the number of filled-in observations.)
+
+. describe o n b
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+o               byte    %9.0g                 
+n               byte    %9.0g                 
+b               byte    %9.0g                 
+
+. display "=== mi estimate after logit, with post, and with a factor variable"
+=== mi estimate after logit, with post, and with a factor variable
+
+. mi estimate: logit b x
+
+Multiple-imputation estimates                   Imputations       =          2
+Logistic regression                             Number of obs     =        200
+                                                Average RVI       =     0.5695
+                                                Largest FMI       =     0.6143
+DF adjustment:   Large sample                   DF:     min       =       4.47
+                                                        avg       =      10.70
+                                                        max       =      16.94
+Model F test:       Equal FMI                   F(   1,    4.5)   =       0.81
+Within VCE type:          OIM                   Prob > F          =     0.4149
+
+------------------------------------------------------------------------------
+           b |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |  -.5974279   .6651498    -0.90   0.415    -2.370616     1.17576
+       _cons |   .2778702   .3211775     0.87   0.399    -.3999421    .9556824
+------------------------------------------------------------------------------
+
+. ereturn list
+
+scalars:
+                  e(p) =  .
+               e(df_m) =  .
+                 e(ic) =  .
+                 e(ll) =  .
+          e(k_autoCns) =  0
+          e(converged) =  1
+               e(k_dv) =  1
+                  e(k) =  2
+                 e(rc) =  0
+         e(k_eq_model) =  1
+                  e(N) =  200
+              e(N_cds) =  0
+               e(ll_0) =  .
+               e(r2_p) =  .
+               e(rank) =  .
+               e(chi2) =  .
+              e(N_cdf) =  0
+               e(k_eq) =  1
+         e(_dfnote_mi) =  0
+           e(k_exp_mi) =  0
+       e(esampvary_mi) =  0
+               e(M_mi) =  2
+               e(N_mi) =  200
+            e(df_c_mi) =  .
+            e(df_r_mi) =  4.465962414632139
+            e(df_m_mi) =  1
+               e(F_mi) =  .8067372717546842
+       e(rvi_avg_F_mi) =  .8982447028710401
+            e(ufmi_mi) =  0
+               e(p_mi) =  .4148830625163004
+         e(rvi_avg_mi) =  .569488863817487
+         e(fmi_max_mi) =  .6143186442143275
+          e(df_max_mi) =  16.93865659154685
+          e(df_avg_mi) =  10.7023095030895
+          e(df_min_mi) =  4.465962414632139
+      e(k_eq_model_mi) =  1
+       e(reparm_rc_mi) =  .
+         e(cilevel_mi) =  95
+           e(N_max_mi) =  200
+           e(N_min_mi) =  200
+         e(mcerror_mi) =  0
+
+macros:
+    e(_sortseedcmd_mi) : "1378644313XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+       e(_sortseed_mi) : "1378644313XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+         e(cmdline_mi) : "mi estimate : logit b x"
+      e(_estat_cmd_mi) : "logit_estat"
+        e(_predict_mi) : "logit_p"
+                 e(mi) : "mi"
+                e(cmd) : "mi estimate"
+            e(ecmd_mi) : "logit"
+             e(cmd_mi) : "logit"
+          e(prefix_mi) : "mi estimate"
+           e(title_mi) : "Multiple-imputation estimates"
+            e(wvce_mi) : "oim"
+       e(modeltest_mi) : "Equal FMI"
+        e(dfadjust_mi) : "Large sample"
+              e(rc_mi) : "0 0"
+           e(m_est_mi) : "1 2"
+               e(m_mi) : "1 2"
+       e(names_vvm_mi) : "gradient ilog"
+       e(names_vvs_mi) : "p ic ll ll_0 r2_p chi2"
+            e(cmdline) : "logit b x"
+          e(technique) : "nr"
+               e(user) : "mopt__logit_d2()"
+           e(crittype) : "log likelihood"
+                e(opt) : "moptimize"
+             e(depvar) : "b"
+    e(singularHmethod) : "m-marquardt"
+          e(ml_method) : "d2"
+           e(chi2type) : "LR"
+       e(marginsnotok) : "stdp DBeta DEviance DX2 DDeviance Hat Number Residuals RStandard SCore"
+              e(title) : "Logistic regression"
+                e(vce) : "oim"
+              e(which) : "max"
+
+matrices:
+               e(b_mi) :  1 x 2
+               e(V_mi) :  2 x 2
+               e(B_mi) :  2 x 2
+               e(W_mi) :  2 x 2
+              e(df_mi) :  1 x 2
+             e(rvi_mi) :  1 x 2
+            e(pise_mi) :  1 x 2
+             e(fmi_mi) :  1 x 2
+              e(re_mi) :  1 x 2
+               e(ilog) :  1 x 1
+              e(rules) :  1 x 4
+           e(gradient) :  1 x 1
+                e(mns) :  1 x 2
+
+. mi estimate, post: regress y x i.o
+
+Multiple-imputation estimates                   Imputations       =          2
+Linear regression                               Number of obs     =        200
+                                                Average RVI       =     0.0015
+                                                Largest FMI       =     0.0018
+                                                Complete DF       =        196
+DF adjustment:   Small sample                   DF:     min       =     193.59
+                                                        avg       =     193.85
+                                                        max       =     194.03
+Model F test:       Equal FMI                   F(   3,  387.0)   =      15.22
+Within VCE type:          OLS                   Prob > F          =     0.0000
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   .7652798   .1194167     6.41   0.000     .5297582    1.000801
+             |
+           o |
+          2  |  -.0855012   .0897899    -0.95   0.342    -.2625923    .0915899
+          3  |  -.1680098   .0835888    -2.01   0.046    -.3328714   -.0031481
+             |
+       _cons |   .7114917   .0835933     8.51   0.000     .5466234      .87636
+------------------------------------------------------------------------------
+
+. ereturn list
+
+scalars:
+               e(df_m) =  .
+                 e(ll) =  .
+               e(rmse) =  .
+                e(mss) =  .
+                 e(r2) =  .
+                e(rss) =  .
+                  e(N) =  200
+               e(df_r) =  196
+               e(r2_a) =  .
+               e(ll_0) =  .
+               e(rank) =  .
+                  e(F) =  .
+         e(_dfnote_mi) =  0
+         e(mcerror_mi) =  0
+           e(N_min_mi) =  200
+           e(N_max_mi) =  200
+         e(cilevel_mi) =  95
+           e(k_exp_mi) =  0
+       e(reparm_rc_mi) =  .
+       e(esampvary_mi) =  0
+      e(k_eq_model_mi) =  1
+          e(caller_mi) =  14
+          e(df_min_mi) =  193.5895983347378
+          e(df_avg_mi) =  193.8480285612528
+          e(df_max_mi) =  194.0297701967302
+         e(fmi_max_mi) =  .0018315113462878
+         e(rvi_avg_mi) =  .0015256699314647
+               e(p_mi) =  2.21648932910e-09
+            e(ufmi_mi) =  0
+       e(rvi_avg_F_mi) =  .0019995155371022
+               e(F_mi) =  15.21916699145121
+            e(df_m_mi) =  3
+            e(df_r_mi) =  386.990580997521
+            e(df_c_mi) =  196
+               e(N_mi) =  200
+               e(M_mi) =  2
+
+macros:
+             e(prefix) : "mi estimate"
+                e(cmd) : "regress"
+                e(vce) : "ols"
+              e(model) : "ols"
+              e(title) : "Linear regression"
+             e(depvar) : "y"
+            e(cmdline) : "regress y x i.o"
+       e(names_vvs_mi) : "ll rmse mss r2 rss r2_a F"
+               e(m_mi) : "1 2"
+           e(m_est_mi) : "1 2"
+              e(rc_mi) : "0 0"
+        e(dfadjust_mi) : "Small sample"
+       e(modeltest_mi) : "Equal FMI"
+            e(wvce_mi) : "ols"
+           e(title_mi) : "Multiple-imputation estimates"
+          e(prefix_mi) : "mi estimate"
+             e(cmd_mi) : "regress"
+            e(ecmd_mi) : "regress"
+                 e(mi) : "mi"
+         e(cmdline_mi) : "mi estimate , post: regress y x i.o"
+       e(_sortseed_mi) : "1378644313XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+    e(_sortseedcmd_mi) : "1378644313XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+         e(properties) : "b V"
+
+matrices:
+                  e(b) :  1 x 5
+                  e(V) :  5 x 5
+              e(re_mi) :  1 x 5
+             e(fmi_mi) :  1 x 5
+            e(pise_mi) :  1 x 5
+             e(rvi_mi) :  1 x 5
+              e(df_mi) :  1 x 5
+               e(W_mi) :  5 x 5
+               e(B_mi) :  5 x 5
+               e(V_mi) :  5 x 5
+               e(b_mi) :  1 x 5
+
+. capture noisily mi impute regress y = x, replace
+y: must be registered as imputed; see mi register
+
+. display "=== monotone"
+=== monotone
+
+. clear
+
+. set obs 100
+number of observations (_N) was 0, now 100
+
+. set seed 3
+
+. generate x = runiform()
+
+. generate o = floor(3*runiform()) + 1
+
+. generate b = runiform() < .5
+
+. generate z = x + runiform()
+
+. replace o = . in 1/10
+(10 real changes made, 10 to missing)
+
+. replace b = . in 1/20
+(20 real changes made, 20 to missing)
+
+. replace z = . in 1/30
+(30 real changes made, 30 to missing)
+
+. mi set flong
+
+. mi register imputed o b z
+(30 m=0 obs. now marked as incomplete)
+
+. mi impute monotone (ologit) o (logit) b (regress) z = x, add(2) rseed(1)
+
+Conditional models:
+                 o: ologit o x
+                 b: logit b i.o x
+                 z: regress z i.b i.o x
+
+
+Multivariate imputation                     Imputations =        2
+Monotone method                                   added =        2
+Imputed: m=1 through m=2                        updated =        0
+
+                 o: ordered logistic regression
+                 b: logistic regression
+                 z: linear regression
+
+------------------------------------------------------------------
+                   |               Observations per m             
+                   |----------------------------------------------
+          Variable |   Complete   Incomplete   Imputed |     Total
+-------------------+-----------------------------------+----------
+                 o |         90           10        10 |       100
+                 b |         80           20        20 |       100
+                 z |         70           30        30 |       100
+------------------------------------------------------------------
+(complete + incomplete = total; imputed is the minimum across m
+ of the number of filled-in observations.)
+
+. describe o b z
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+o               byte    %9.0g                 
+b               byte    %9.0g                 
+z               float   %9.0g                 
+
+. mi estimate: ologit o x
+
+Multiple-imputation estimates                   Imputations       =          2
+Ordered logistic regression                     Number of obs     =        100
+                                                Average RVI       =     0.1932
+                                                Largest FMI       =     0.1108
+DF adjustment:   Large sample                   DF:     min       =     110.96
+                                                        avg       = 131,512.96
+                                                        max       = 363,430.13
+Model F test:       Equal FMI                   F(   1,30997.8)   =       0.00
+Within VCE type:          OIM                   Prob > F          =     0.9702
+
+------------------------------------------------------------------------------
+           o |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   .0257825   .6892225     0.04   0.970    -1.325122    1.376686
+-------------+----------------------------------------------------------------
+       /cut1 |  -.2891218   .4330924    -0.67   0.506    -1.147327    .5690835
+       /cut2 |   1.033771   .4252093     2.43   0.015     .2003732    1.867169
+------------------------------------------------------------------------------
+
+. ereturn list
+
+scalars:
+                  e(p) =  .
+               e(df_m) =  .
+                 e(ic) =  2
+                 e(ll) =  .
+          e(k_autoCns) =  0
+            e(version) =  3
+          e(converged) =  1
+               e(k_dv) =  1
+                  e(k) =  3
+                 e(rc) =  0
+         e(k_eq_model) =  1
+               e(N_cd) =  0
+                  e(N) =  100
+              e(k_aux) =  2
+               e(ll_0) =  .
+               e(r2_p) =  .
+               e(rank) =  .
+               e(chi2) =  .
+              e(k_cat) =  3
+           e(k_exp_mi) =  0
+       e(esampvary_mi) =  0
+               e(M_mi) =  2
+               e(N_mi) =  100
+            e(df_c_mi) =  .
+            e(df_r_mi) =  30997.7958999856
+            e(df_m_mi) =  1
+               e(F_mi) =  .0013993635084141
+       e(rvi_avg_F_mi) =  .0057122649016112
+            e(ufmi_mi) =  0
+               e(p_mi) =  .9701598811886666
+         e(rvi_avg_mi) =  .1932271104107711
+         e(fmi_max_mi) =  .110819541664169
+          e(df_max_mi) =  363430.1257499267
+          e(df_avg_mi) =  131512.958946572
+          e(df_min_mi) =  110.9551898036482
+      e(k_eq_model_mi) =  1
+       e(reparm_rc_mi) =  .
+         e(cilevel_mi) =  95
+           e(N_max_mi) =  100
+           e(N_min_mi) =  100
+         e(mcerror_mi) =  0
+         e(_dfnote_mi) =  0
+               e(k_eq) =  3
+
+macros:
+    e(_sortseedcmd_mi) : "1234825673XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+       e(_sortseed_mi) : "1234825673XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+         e(cmdline_mi) : "mi estimate : ologit o x"
+        e(_predict_mi) : "ologit_p"
+                 e(mi) : "mi"
+                e(cmd) : "mi estimate"
+            e(ecmd_mi) : "ologit"
+             e(cmd_mi) : "ologit"
+          e(prefix_mi) : "mi estimate"
+           e(title_mi) : "Multiple-imputation estimates"
+            e(wvce_mi) : "oim"
+       e(modeltest_mi) : "Equal FMI"
+        e(dfadjust_mi) : "Large sample"
+              e(rc_mi) : "0 0"
+           e(m_est_mi) : "1 2"
+               e(m_mi) : "1 2"
+       e(names_vvm_mi) : "gradient ilog"
+       e(names_vvs_mi) : "p ll ll_0 r2_p chi2"
+            e(cmdline) : "ologit o x"
+          e(technique) : "nr"
+               e(user) : "mopt__ologit_d2()"
+           e(crittype) : "log likelihood"
+                e(opt) : "moptimize"
+             e(depvar) : "o"
+    e(singularHmethod) : "m-marquardt"
+          e(ml_method) : "d2"
+           e(chi2type) : "LR"
+        e(marginsprop) : "addcons"
+              e(title) : "Ordered logistic regression"
+    e(depvar_outcomes) : "1 2 3"
+       e(marginsderiv) : "default Pr OUTcome(passthru)"
+                e(vce) : "oim"
+     e(marginsdefault) : "predict(pr outcome(1)) predict(pr outcome(2)) predict(pr outcome(3))"
+              e(which) : "max"
+
+matrices:
+               e(b_mi) :  1 x 3
+               e(V_mi) :  3 x 3
+               e(B_mi) :  3 x 3
+               e(W_mi) :  3 x 3
+              e(df_mi) :  1 x 3
+             e(rvi_mi) :  1 x 3
+            e(pise_mi) :  1 x 3
+             e(fmi_mi) :  1 x 3
+              e(re_mi) :  1 x 3
+               e(ilog) :  1 x 1
+           e(gradient) :  1 x 1
+                e(cat) :  1 x 3
+
+. display "=== date shown by describe after mi extract"
+=== date shown by describe after mi extract
+
+. preserve
+
+. mi xeq 1: count
+
+m=1 data:
+-> count
+  100
+
+. mi extract 1, clear
+
+. describe, short
+
+Contains data
+  obs:           100                          
+ vars:             4                          23 Dec 2026 20:11
+ size:         1,000                          
+Sorted by: 
+     Note: Dataset has changed since last saved.
+
+. restore
+
+. preserve
+
+. mi passive: generate z2 = z^2
+m=0:
+(30 missing values generated)
+m=1:
+m=2:
+
+. mi extract 1, clear
+
+. describe, short
+
+Contains data
+  obs:           100                          
+ vars:             5                          23 Dec 2026 20:11
+ size:         1,400                          
+Sorted by: 
+     Note: Dataset has changed since last saved.
+
+. restore
+
+. preserve
+
+. mi estimate: regress z x
+
+Multiple-imputation estimates                   Imputations       =          2
+Linear regression                               Number of obs     =        100
+                                                Average RVI       =     1.0433
+                                                Largest FMI       =     0.7890
+                                                Complete DF       =         98
+DF adjustment:   Small sample                   DF:     min       =       2.14
+                                                        avg       =       2.68
+                                                        max       =       3.23
+Model F test:       Equal FMI                   F(   1,    2.1)   =      17.90
+Within VCE type:          OLS                   Prob > F          =     0.0459
+
+------------------------------------------------------------------------------
+           z |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   .7628869   .1803059     4.23   0.046     .0326615    1.493112
+       _cons |   .6587815   .0906937     7.26   0.004     .3812544    .9363085
+------------------------------------------------------------------------------
+
+. mi extract 0, clear
+
+. describe, short
+
+Contains data
+  obs:           100                          
+ vars:             4                          23 Dec 2026 20:11
+ size:         1,000                          
+Sorted by: 
+     Note: Dataset has changed since last saved.
+
+. restore
+
+. mi extract 1, clear
+
+. describe, short
+
+Contains data
+  obs:           100                          
+ vars:             4                          23 Dec 2026 20:11
+ size:         1,000                          
+Sorted by: 
+     Note: Dataset has changed since last saved.
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2014_probe_swilk_mi.log
+  log type:  text
+ closed on:  23 Dec 2026, 20:11:47
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

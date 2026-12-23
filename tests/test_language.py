@@ -114,3 +114,22 @@ def test_confirm(run):
     assert run.rc == 0
     run("confirm integer number 3.5")
     assert run.rc == 7
+
+
+def test_confirm_variable(run):
+    run('set obs 3\ngen age = _n\ngen str5 s = "a"\ngen byte b = 1')
+    for form, rc in (("variable age s", 0), ("variable nosuch", 111), ("variable ag", 0), ("variable ag, exact", 111),
+                     ("numeric variable age", 0), ("numeric variable s", 7), ("string variable s", 0),
+                     ("string variable age", 7), ("str5 variable s", 0), ("byte variable b", 0),
+                     ("byte variable age", 7), ("new variable z", 0), ("new variable age", 110),
+                     ("new variable 1z", 198), ("variable", 7)):
+        assert run(f"capture confirm {form}\ndi _rc") == f"{rc}\n", form
+
+
+def test_confirm_other_forms(run):
+    assert run("capture confirm matrix A\ndi _rc") == "111\n"         # before any matrix exists
+    run("matrix A = (1, 2)\nscalar sc = 1")
+    for form, rc in (("matrix A", 0), ("matrix B", 111), ("scalar sc", 0), ("scalar nosuch", 111),
+                     ("existence a", 0), ("existence", 6), ("format %9.2f", 0), ("format 9.2f", 7),
+                     ("string format %9s", 0), ("string format %9.2f", 7), ("nonsense x", 198)):
+        assert run(f"capture confirm {form}\ndi _rc") == f"{rc}\n", form

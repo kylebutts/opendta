@@ -123,3 +123,14 @@ def test_icc_title_with_covariates():
     assert "Residual intraclass correlation" in out
     _s, out = _run(LMM + "mixed y || id:\nestat icc")
     assert "\nIntraclass correlation" in out
+
+
+def test_mixed_equation_names():
+    """e(b) names lns<level>_<equation>_<effect>, as Stata does (issue 129)."""
+    s, _ = _run(LMM)
+    for spec, names in (("|| id:", ["lns1_1_1"]),
+                        ("|| id: week, covariance(unstructured)", ["lns1_1_1", "lns1_1_2", "atr1_1_1_2"]),
+                        ("|| id: || id: week, noconstant", ["lns1_1_1", "lns1_2_1"])):
+        s.run_command("quietly mixed y week x " + spec)
+        s.run_command("local n : coleq e(b)")
+        assert s.macros.locals["n"].split()[3:] == names + ["lnsig_e"], spec

@@ -11,7 +11,10 @@
 {p 8 16 2}{cmd:run} {it:filename} [{it:arguments}]  |  {cmd:include} {it:filename}{p_end}
 {p 8 16 2}{cmd:capture} {it:command}  |  {cmd:quietly} {it:command}  |  {cmd:noisily} {it:command}{p_end}
 {p 8 16 2}{cmd:exit} [{it:#}] [{cmd:,} {opt clear}]  |  {cmd:continue} [{cmd:,} {opt break}]{p_end}
-{p 8 16 2}{cmd:error} {it:#}  |  {cmd:confirm} {cmd:variable}|{cmd:file}|{cmd:new variable}|{cmd:number}|... {it:args}{p_end}
+{p 8 16 2}{cmd:error} {it:#}{p_end}
+{p 8 16 2}{cmd:confirm} [{cmd:new}|{cmd:numeric}|{cmd:string}|{it:type}] {cmd:variable} {it:varlist} [{cmd:,} {opt exact}]{p_end}
+{p 8 16 2}{cmd:confirm} [{cmd:new}] {cmd:file} {it:filename}  |  {cmd:confirm} [{cmd:integer}] {cmd:number} {it:string}  |  {cmd:confirm names} {it:string}{p_end}
+{p 8 16 2}{cmd:confirm existence} {it:string}  |  {cmd:confirm matrix} {it:name}  |  {cmd:confirm scalar} {it:name}  |  {cmd:confirm} [{cmd:numeric}|{cmd:string}|{cmd:date}] {cmd:format} {it:string}{p_end}
 {p 8 16 2}{cmd:version} {it:#} [{cmd::} {it:command}]{p_end}
 {p 8 16 2}{cmd:timer} {cmd:on}|{cmd:off}|{cmd:list}|{cmd:clear} [{it:#}]{p_end}
 

@@ -201,3 +201,13 @@ def test_ordered_and_multinomial_run(run):
     assert "/cut1" in out and "/cut2" in out
     out = run("mlogit r x2")
     assert "(base outcome)" in out
+
+
+def test_regress_exact_fit(run):
+    """rss = 0: F is missing instead of a division by zero (issue 128)."""
+    run("set obs 5\ngen double x = _n\ngen double y = 2*x + 1\ngen double one = 1")
+    out = run("regress y x")
+    assert run.rc == 0 and "F(1, 3)         =         ." in out
+    assert run("di e(F)") == ".\n" and run("di e(r2)") == "1\n" and run("di _b[x]") == "2\n"
+    assert "F(  1,     3) =       ." in run("test x")
+    assert "x |          0  (omitted)" in run("regress one x")

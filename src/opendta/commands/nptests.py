@@ -311,27 +311,9 @@ def cmd_spearman(s: "Session", args: str) -> None:
 # swilk e sktest
 # ---------------------------------------------------------------------------
 
-def _royston(W: float, n: int) -> tuple[float, float, float, float]:
-    """W, V, z and Prob>z (Royston 1992)."""
-    ln = math.log(n)
-    if n >= 12:
-        mu = 0.0038915 * ln ** 3 - 0.083751 * ln ** 2 - 0.31082 * ln - 1.5861
-        sigma = math.exp(0.0030302 * ln ** 2 - 0.082676 * ln - 0.4803)
-        y = math.log(1 - W) if W < 1 else -math.inf
-        V = (1 - W) / math.exp(mu)
-    else:
-        gamma = 0.459 * n - 2.273
-        mu = 0.544 - 0.39978 * n + 0.025054 * n ** 2 - 0.0006714 * n ** 3
-        sigma = math.exp(1.3822 - 0.77857 * n + 0.062767 * n ** 2 - 0.0020322 * n ** 3)
-        y = -math.log(gamma - math.log(1 - W)) if W < 1 else -math.inf
-        V = (1 - W) / math.exp(mu)   # VERIFY: V for n < 12
-    z = (y - mu) / sigma
-    return W, V, z, float(st.norm.sf(z))
-
-
 @command("swilk", "swilk")
 def cmd_swilk(s: "Session", args: str) -> None:
-    from ..core.basestats import shapiro_wilk
+    from ..core.basestats import shapiro_wilk, shapiro_wilk_p
     p = parse_standard(args)
     o = match_options(p.options, {"generate": 1, "lnnormal": 2, "noties": 5})
     vars_ = numeric_vars(s, p.varlist, allow_string=False)
@@ -343,15 +325,24 @@ def cmd_swilk(s: "Session", args: str) -> None:
     for v in vars_:
         x = v.data[base & S.valid(v.data)]
         n = len(x)
-        if n < 4:
-            raise StataError(2001, "insufficient observations")
-        W, V, z, pz = _royston(shapiro_wilk(x, ties=not o.get("noties")), n)
-        out.write(f"{name12(v.name):>12} |", "text")
-        if W == 1:   # z is minus infinity. VERIFY: compat 2009
-            z = pz = M.SYSMISS
-            out.write(f"{n:>11}{W:>11.5f}{V:>11.3f}{'.':>10}{'.':>11}\n", "result")
+        if n == 0 or np.all(x == x[0]):
+            s.r = {}
+            raise StataError(2000, "no observations")
+        W = shapiro_wilk(x, ties=not o.get("noties")) if n > 2 else math.nan
+        if n < 3:
+            W = V = z = pz = M.SYSMISS
+        elif math.isnan(W):      # compat 2014
+            W, V, z = 1.0, M.SYSMISS, 9.9999
+            pz = float(st.norm.sf(z))
         else:
-            out.write(f"{n:>11}{W:>11.5f}{V:>11.3f}{z:>10.3f}{pz:>11.5f}\n", "result")
+            V, z, pz = shapiro_wilk_p(W, n)
+            if math.isnan(z):
+                z = M.SYSMISS
+
+        def cell(val, width, dec):
+            return f"{'.' if val >= M.SYSMISS else format(val, f'.{dec}f'):>{width}}"
+        out.write(f"{name12(v.name):>12} |", "text")
+        out.write(f"{n:>11}{cell(W, 11, 5)}{cell(V, 11, 3)}{cell(z, 10, 3)}    {cell(pz, 7, 5)}\n", "result")
         _set_r(s, [("p", pz), ("z", z), ("V", V), ("W", W), ("N", float(n))])
 
 

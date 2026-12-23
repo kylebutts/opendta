@@ -46,8 +46,8 @@ def test_mlong_storage_and_impute():
 def test_mi_estimate_rubin_rules():
     from opendta.estimation.mi import dataset_m
     s, out = _run("mi impute regress bmi = age female y, add(5) rseed(1234)\nmi estimate: regress y bmi female")
-    Q = s.e["b"].data.ravel()
-    T = s.e["V"].data
+    Q = s.e["b_mi"].data.ravel()
+    T = s.e["V_mi"].data
     bs, Vs = [], []
     for m in range(1, 6):
         d = dataset_m(s.data, m)
@@ -93,10 +93,10 @@ def test_mi_estimate_fmi_rvi_and_model_test():
     s, _ = _run("mi impute regress bmi = age female y, add(5) rseed(1234)\nmi estimate: regress y bmi female")
     W, B, df = s.e["W_mi"].data, s.e["B_mi"].data, s.e["df_mi"].data.ravel()
     lam = lambda u: (u + 1) / (u + 3)
-    fmi = 1 - lam(df) / lam(197) * np.diag(W) / np.diag(s.e["V"].data)
+    fmi = 1 - lam(df) / lam(197) * np.diag(W) / np.diag(s.e["V_mi"].data)
     assert np.allclose(s.e["fmi_mi"].data.ravel(), fmi)
     assert np.isclose(s.e["rvi_avg_mi"], 1.2 * np.trace(B @ np.linalg.inv(W)) / 3)
-    b, Ws = s.e["b"].data.ravel()[:2], W[:2, :2]
+    b, Ws = s.e["b_mi"].data.ravel()[:2], W[:2, :2]
     r = 1.2 * np.trace(B[:2, :2] @ np.linalg.inv(Ws)) / 2
     assert np.isclose(s.e["F_mi"], b @ np.linalg.solve(Ws, b) / 2 / (1 + r))
 
@@ -135,3 +135,32 @@ Initialization: monotone                     Iterations =       50
              smoke: logistic regression
 """ in out
     assert s.data.get("smoke").vtype == "byte" and s.data.get("bmi").vtype == "float"
+
+
+CATEGORICAL = """clear
+set seed 2014
+set obs 200
+gen x = runiform()
+gen o = floor(3*runiform()) + 1
+gen b = runiform() < .5
+gen z = x + runiform()
+replace o = . in 1/10
+replace b = . in 1/20
+replace z = . in 1/30
+mi set flong
+mi register imputed o b z
+"""
+
+
+def test_categorical_variables_enter_as_factors():
+    s, out = _run(CATEGORICAL + "mi impute chained (regress) z (logit) b (ologit) o = x, add(2) rseed(1)\n")
+    assert "z: regress z i.o i.b x" in out and "o: ologit o i.b z x" in out       # compat 2014
+    assert s.data.get("o").vtype == s.data.get("b").vtype == "byte" and s.data.get("z").vtype == "float"
+
+
+def test_mi_estimate_results_and_post():
+    s, out = _run(CATEGORICAL + "mi impute ologit o = x z, add(2) rseed(1)\nmi estimate: regress x i.o\ntest 2.o\n")
+    assert "b" not in s.e and s.e["df_m"] >= 8.9e307 and s.e["cmd"] == "mi estimate"
+    assert "           o |\n          2  |" in out and "omitted" not in out
+    s, _ = _run(CATEGORICAL + "mi impute ologit o = x z, add(2) rseed(1)\nmi estimate, post: regress x i.o\n")
+    assert np.array_equal(s.e["b"].data, s.e["b_mi"].data) and s.e["cmd"] == "regress"

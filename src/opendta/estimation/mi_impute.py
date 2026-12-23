@@ -22,6 +22,8 @@ special = lazy("scipy.special")
 st = lazy("scipy.stats")
 
 SYS = M.SYSMISS
+# methods whose variable enters the other conditional models as a factor variable
+_CATEGORICAL = ("logit", "ologit", "mlogit")
 
 
 def _rng_normal(n: int) -> np.ndarray:
@@ -301,7 +303,7 @@ def mi_impute(s: "Session", args: str) -> None:
         covars = s.expand_varlist(rhs) if rhs.strip() else []
     for _m, v, _o in specs:
         if v not in ivars_all:
-            raise StataError(498, f"variable {v} not registered as imputed")   # VERIFY
+            raise StataError(198, f"{v}: must be registered as imputed; see mi register")
     mm = _num(ds, "_mi_m")
     # make room for the new imputations (mlong: incomplete rows; flong: all rows)
     if M_new > M_old:
@@ -322,8 +324,9 @@ def mi_impute(s: "Session", args: str) -> None:
             _chained(specs, work, missing, cov, burn)
         elif meth == "monotone":
             done: list[str] = []
+            factors = {v for mth, v, _o in specs if mth in _CATEGORICAL}
             for mth, v, so in specs:
-                _cond(mth, v, so, work, missing, cov, done, o, ds, rows_m)
+                _cond(mth, v, so, work, missing, cov, done, factors, o, ds, rows_m)
                 done.append(v)
         elif meth == "mvn":
             if mvn_draws is None:
@@ -361,9 +364,8 @@ def mi_impute(s: "Session", args: str) -> None:
             arr = ds.get(v).data.astype(np.float64)
             arr[rows_m] = np.where(missing[v], work[v], arr[rows_m])
             ds.get(v).data = arr
-            if _m2 == "logit" and np.all((arr == 0) | (arr == 1) | (arr >= SYS)):
-                # a 0/1 variable imputed by logit ends as byte (compat 1201: size after mi extract;
-                # VERIFY which step does it and whether other methods do the same: compat 2010)
+            if _m2 in _CATEGORICAL and np.all((arr >= SYS) | ((arr == np.floor(arr)) & (np.abs(arr) <= 100))):
+                # logit, ologit and mlogit leave the imputed variable as byte (compat 2010 and 2014)
                 ds.get(v).vtype = "byte"
             counts.setdefault(v, []).append(int(np.sum(missing[v] & (work[v] < SYS))))
     _ch(ds)["_mi_M"] = str(M_new)
@@ -380,14 +382,12 @@ def mi_impute(s: "Session", args: str) -> None:
              "intreg": "Interval regression", "monotone": "Monotone method",
              "mvn": "Multivariate normal regression"}[meth]
     if meth == "chained":
-        # in the order of imputation, with the categorical predictors as factor variables; ologit
-        # and mlogit predictors enter linearly here (_cond), so they are shown without i.
-        # VERIFY: the order of the predictors with three or more imputed variables
+        # models and predictors in the order of imputation, with the categorical predictors as
+        # factor variables (compat 2010 and 2014)
         out.write("\nConditional models:\n", "text")
-        term = {v: "i." + v if mth == "logit" else v for mth, v, _o in specs}
-        for i in _chained_order(specs, missing):
-            mth, v, _o = specs[i]
-            out.write(f"{v:>18}: " + " ".join([mth, v] + [term[w] for _m, w, _o in specs if w != v] + covars)
+        ordered = [specs[i] for i in _chained_order(specs, missing)]
+        for mth, v, _o in ordered:
+            out.write(f"{v:>18}: " + " ".join([mth, v] + [_term(m, w) for m, w, _o in ordered if w != v] + covars)
                       + "\n", "text")
         out.write("\nPerforming chained iterations ...\n", "text")
     elif meth == "monotone":
@@ -395,7 +395,7 @@ def mi_impute(s: "Session", args: str) -> None:
         prev: list[str] = []
         for mth, v, _o in specs:
             out.write(f"{v:>18}: " + " ".join([mth, v] + prev + covars) + "\n", "text")
-            prev.append(v)
+            prev.insert(0, _term(mth, v))
         out.write("\n", "text")
     out.write("\n", "text")
     out.write(f"{title:<44}Imputations = ", "text")
@@ -597,25 +597,33 @@ def _chained_order(specs, missing) -> list[int]:
 
 
 def _chained(specs, work, missing, cov, burn):
-    names = [v for _m, v, _o in specs]
+    factors = {v for mth, v, _o in specs if mth in _CATEGORICAL}
     # initialization: monotone order, each with the variables before it
     order = _chained_order(specs, missing)
     done: list[str] = []
     for i in order:
         mth, v, so = specs[i]
-        _cond(mth, v, so, work, missing, cov, done)
+        _cond(mth, v, so, work, missing, cov, done, factors)
         done.append(v)
     for _ in range(burn):
         for i in order:
             mth, v, so = specs[i]
-            _cond(mth, v, so, work, missing, cov, [w for w in names if w != v])
+            _cond(mth, v, so, work, missing, cov, [w for w in done if w != v], factors)
 
 
-def _cond(mth, v, so, work, missing, cov, preds, o=None, ds=None, rows_m=None):
+def _term(mth: str, v: str) -> str:
+    return "i." + v if mth in _CATEGORICAL else v
+
+
+def _cond(mth, v, so, work, missing, cov, preds, factors, o=None, ds=None, rows_m=None):
     mis = missing[v]
     if not mis.any():
         return
-    cols = [cov] + [work[w][:, None] for w in preds]
+    cols = [cov]
+    for w in preds:
+        x = work[w][:, None]
+        # an indicator for each category above the first; missing values stay missing in all of them
+        cols.append(np.where(x >= SYS, x, x == np.unique(x[x < SYS])[1:]) if w in factors else x)
     X = np.column_stack(cols + [np.ones((len(mis), 1))])
     ok = ~mis & np.all(np.isfinite(X), axis=1) & np.all(X < SYS, axis=1)
     fill = mis & np.all(np.isfinite(X), axis=1) & np.all(X < SYS, axis=1)

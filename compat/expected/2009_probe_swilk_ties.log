@@ -1,0 +1,292 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2009_probe_swilk_ties.log
+  log type:  text
+ opened on:  23 Dec 2026, 20:03:03
+
+. * Probe: what compat 0801 does not settle about swilk (noties, ties in both tails, few
+. * observations, a constant variable) and the r() results of the old syntax of cii.
+. version 14
+
+. set more off
+
+. clear
+
+. set obs 40
+number of observations (_N) was 0, now 40
+
+. generate x = floor((_n - 1)/4)
+
+. generate y = mod(_n*7, 11) + (_n > 30)*mod(_n, 5)
+
+. generate zero = max(0, _n - 25)
+
+. generate one = 1
+
+. 
+. display "=== swilk with ties"
+=== swilk with ties
+
+. capture noisily swilk x
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           x |         40    0.97927      0.819    -0.419    0.66246
+
+. return list
+
+scalars:
+                  r(p) =  .6624608424932167
+                  r(z) =  -.4191885834356854
+                  r(V) =  .8193918418605254
+                  r(W) =  .9792704639157018
+                  r(N) =  40
+
+. capture noisily swilk x, noties
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           x |         40    0.93739      2.475     1.907    0.02826
+
+. return list
+
+scalars:
+                  r(p) =  .0282639088971272
+                  r(z) =  1.906944168211129
+                  r(V) =  2.474787775791161
+                  r(W) =  .937391123662206
+                  r(N) =  40
+
+. capture noisily swilk y
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           y |         40    0.97667      0.922    -0.170    0.56751
+
+. return list
+
+scalars:
+                  r(p) =  .5675110874315276
+                  r(z) =  -.1700410860419095
+                  r(V) =  .9223769726717777
+                  r(W) =  .9766650755334467
+                  r(N) =  40
+
+. capture noisily swilk zero
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+        zero |         40    0.79917      7.938     4.360    0.00001
+
+. return list
+
+scalars:
+                  r(p) =  6.50976196746e-06
+                  r(z) =  4.359776687263627
+                  r(V) =  7.93837198148221
+                  r(W) =  .7991696279681439
+                  r(N) =  40
+
+. capture noisily swilk zero, noties
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+        zero |         40    0.68125     12.599     5.332    0.00000
+
+. return list
+
+scalars:
+                  r(p) =  4.85961382700e-08
+                  r(z) =  5.331896603409284
+                  r(V) =  12.59936908193081
+                  r(W) =  .6812525306204688
+                  r(N) =  40
+
+. 
+. display "=== few observations"
+=== few observations
+
+. capture noisily swilk y if _n <= 11
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           y |         11    0.96839      0.512    -1.126    0.86984
+
+. return list
+
+scalars:
+                  r(p) =  .8698423566883459
+                  r(z) =  -1.125646242040374
+                  r(V) =  .5117749271554206
+                  r(W) =  .9683912831398719
+                  r(N) =  11
+
+. capture noisily swilk y if _n <= 6
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           y |          6    0.94102      0.730    -0.433    0.66743
+
+. return list
+
+scalars:
+                  r(p) =  .6674256384159262
+                  r(z) =  -.4328156220936247
+                  r(V) =  .7304371189121283
+                  r(W) =  .941019686390275
+                  r(N) =  6
+
+. capture noisily swilk y if _n <= 5
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           y |          5    0.95802      0.496    -0.821    0.79414
+
+. return list
+
+scalars:
+                  r(p) =  .7941432188738468
+                  r(z) =  -.8208818641792593
+                  r(V) =  .4955341256091976
+                  r(W) =  .9580215086873409
+                  r(N) =  5
+
+. capture noisily swilk y if _n <= 4
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           y |          4    0.99090      0.105    -1.775    0.96201
+
+. return list
+
+scalars:
+                  r(p) =  .9620104642932021
+                  r(z) =  -1.774508536017166
+                  r(V) =  .1049994464427201
+                  r(W) =  .9908953835858534
+                  r(N) =  4
+
+. capture noisily swilk y if _n <= 3
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           y |          3    0.99324      0.101    -1.006    0.84284
+
+. return list
+
+scalars:
+                  r(p) =  .8428391249754914
+                  r(z) =  -1.006195055799272
+                  r(V) =  .1008665759365134
+                  r(W) =  .9932432432432433
+                  r(N) =  3
+
+. capture noisily swilk x if inrange(_n, 3, 6)
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+           x |          4    0.99978      0.002    -3.261    0.99944
+
+. return list
+
+scalars:
+                  r(p) =  .9994447428835457
+                  r(z) =  -3.260919856606672
+                  r(V) =  .0024866137777078
+                  r(W) =  .9997843830097856
+                  r(N) =  4
+
+. generate low = cond(_n <= 2, 1, _n)
+
+. capture noisily swilk low if _n <= 4
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+         low |          4    0.97337      0.307    -1.090    0.86222
+
+. return list
+
+scalars:
+                  r(p) =  .8622192089598226
+                  r(z) =  -1.090344131410899
+                  r(V) =  .3071278181617809
+                  r(W) =  .9733686122240441
+                  r(N) =  4
+
+. capture noisily swilk one
+
+                   Shapiro-Wilk W test for normal data
+
+    Variable |        Obs       W           V         z       Prob>z
+-------------+------------------------------------------------------
+no observations
+
+. return list
+
+. 
+. display "=== cii, old syntax"
+=== cii, old syntax
+
+. capture noisily cii 100 30
+
+                                                         -- Binomial Exact --
+    Variable |        Obs        Mean    Std. Err.       [95% Conf. Interval]
+-------------+---------------------------------------------------------------
+             |        100          .3    .0458258        .2124064    .3998147
+
+. return list
+
+scalars:
+                 r(ub) =  .3998146761798043
+                 r(lb) =  .2124064204895364
+                 r(se) =  .0458257569495584
+               r(mean) =  .3
+                  r(N) =  100
+
+. capture noisily cii 50 7, poisson
+
+                                                         -- Poisson  Exact --
+    Variable |   Exposure        Mean    Std. Err.       [95% Conf. Interval]
+-------------+---------------------------------------------------------------
+             |         50         .14     .052915        .0562873    .2884535
+
+. return list
+
+scalars:
+                 r(se) =  .0529150262212918
+               r(mean) =  .14
+                  r(N) =  50
+                 r(ub) =  .2884535017355167
+                 r(lb) =  .0562872611000577
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2009_probe_swilk_ties.log
+  log type:  text
+ closed on:  23 Dec 2026, 20:03:03
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

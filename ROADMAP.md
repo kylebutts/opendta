@@ -446,6 +446,13 @@ One tile per area of [Missing for 1.0](#missing-for-10): its size is the number 
 - [x] `svy brr` with `hadamard()` matrices of the orders that are not powers of 2 (12, 20, 24...), with Stata's checks: square matrix, H'H = nI, at least as many columns as strata, 2 PSUs per stratum. Suggested by @skolenik in [#137](https://github.com/yaskepalhares/opendta/issues/137)
 - Checked against the Stata 14 log: case `2013` (orders 12 and 20). Found and fixed on the way: `fay()` in the `svy` prefix was ignored without a message, which gave the standard errors of BRR without Fay's adjustment; `e()` of `svy: mean`, `proportion`, `total` and `ratio` with replication has `e(N_reps)`, `e(b_brr)` and the other results, in Stata's order
 
+## Phase 46: `swilk` with ties and few observations, `mi` with categorical variables ✅
+
+- [x] `swilk` equal to Stata in every digit with ties (the sum of squares of the scores is taken about their mean), with 3 to 11 observations (`r(V)` is relative to the median of 1 - W under normality; the exact distribution for n = 3), with 2 observations and with a constant variable
+- [x] `mi impute` with `logit`, `ologit` and `mlogit`: the variable ends as `byte` and enters the other conditional models of `chained` and `monotone` as a factor variable (`i.b`), in the order of imputation; before, `ologit` and `mlogit` predictors entered linearly
+- [x] `mi estimate` with the `e()` of Stata: `e(b_mi)`, `e(V_mi)`, `e(rvi_mi)`, `e(pise_mi)`, `e(re_mi)`, the degrees of freedom and the results of the command that do not vary between imputations; `e(b)` and `e(V)` only with `post`; factor variables and cutpoints in the table as in the command itself
+- Checked against the Stata 14 logs: cases `2009`, `2010` and `2014`. Found and fixed on the way: `test` after `mi estimate: regress` stopped with an internal error (since 0.14.2); `r(mean)` in the old syntax of `cii` for proportions
+
 ## Distribution and documentation
 
 - [x] MIT License and license notices for third-party components

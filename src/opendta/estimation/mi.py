@@ -304,10 +304,8 @@ def mi_extract(s: "Session", args: str) -> None:
     if m < 0 or m > nimp(s.data):
         raise StataError(198, f"m={m} does not exist")   # VERIFY
     new = dataset_m(s.data, m)
-    if not new.filename:
-        # describe shows the time of the extraction, with no file name (compat 1201)
-        from ..io.dta import _timestamp
-        new.timestamp = _timestamp()
+    if mi_style(s.data) == "flong":      # VERIFY why flong (compat 2014) and not mlong (compat 2010)
+        _stamp(new)
     s.data = new
     new.changed = True
     s.notify_state()
@@ -317,6 +315,14 @@ def mi_misstable(s: "Session", args: str) -> None:
     require_mi(s)
     with _with_data(s, dataset_m(s.data, 0)):
         s.run("misstable " + args, echo=False)
+
+
+def _stamp(ds) -> None:
+    """After mi xeq and mi passive, describe shows a date even if the data were never saved
+    (compat 1201; without them there is none, compat 2010)."""
+    if not ds.timestamp:
+        from ..io.dta import _timestamp
+        ds.timestamp = _timestamp()
 
 
 def mi_xeq(s: "Session", mlist: str, cmd: str) -> None:
@@ -335,6 +341,7 @@ def mi_xeq(s: "Session", mlist: str, cmd: str) -> None:
                 rc = s.run(c.strip(), echo=False)
             if rc:
                 raise StataError(rc, "")
+    _stamp(ds)
 
 
 def mi_passive(s: "Session", opts: str, cmd: str) -> None:
@@ -387,6 +394,7 @@ def mi_passive(s: "Session", opts: str, cmd: str) -> None:
             del base_ids
     _set_list(ds, "_mi_pvars", _list(ds, "_mi_pvars") + [target])
     _touch(ds)
+    _stamp(ds)
     s.notify_state()
 
 

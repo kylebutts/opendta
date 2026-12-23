@@ -157,6 +157,8 @@ class EvalContext:
         try:
             i = _coef_index(est, self.s, text, eq.strip())
         except StataError:
+            if eq.strip() and est.eqnames and eq.strip() not in est.eqnames:
+                raise StataError(111, f"equation {eq.strip()} not found")
             raise StataError(111, f"[{text}] not found")
         if name == "_se":
             v = float(est.V[i, i])

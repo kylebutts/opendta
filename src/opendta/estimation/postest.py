@@ -447,6 +447,15 @@ def _wald(s: "Session", est: Estimates, cons: list[tuple[dict, float]], *, heade
             out.write(f" ({i + 1:>2})  {_ctext(est, coef, rv)}\n", "text")
     # dependent/omitted constraints
     V = est.V
+    if est.cmd == "regress" and est.extra.get("rss") == 0 and not V.any():
+        # after an exact fit F is missing (compat 2012)
+        q, dfr = len(cons), int(est.df_r)
+        out.write(f"\n{f'F({q:>3},{dfr:>6}) =':>22}", "text")
+        out.write(f"{'.':>8}\n", "result")
+        out.write(f"{'Prob > F =':>22}", "text")
+        out.write(f"{'.':>10}\n", "result")
+        s.r = {"p": SYS, "df": float(q), "F": SYS, "df_r": float(dfr), "drop": 0.0}
+        return
     d = R @ est.b - r
     RVR = R @ V @ R.T
     notes = []

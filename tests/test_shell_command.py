@@ -67,7 +67,8 @@ def test_source_install_writes_wrapper_without_console_script(tmp_path, monkeypa
     text = dest.read_text(encoding="utf-8")
     assert text.startswith("#!/bin/sh\nexec ")
     assert "'-m'" not in text and "-m opendta \"$@\"" in text
-    assert dest.stat().st_mode & 0o111
+    if os.name != "nt":          # Windows has no executable bit
+        assert dest.stat().st_mode & 0o111
 
 
 def test_console_script_already_in_the_folder_is_kept(tmp_path, monkeypatch):

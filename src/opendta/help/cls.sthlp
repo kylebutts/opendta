@@ -12,8 +12,8 @@
 {title:Description}
 
 {pstd}
-{cmd:cls} clears the Results window, causing all text to be removed. This operation cannot be
-undone. In the graphical interface, {cmd:Edit > Clear Results} ({cmd:Ctrl+L}) does the same.
+{cmd:cls} empties the Results window; the text cannot be brought back. In the graphical
+interface, {cmd:Edit > Clear Results} ({cmd:Ctrl+L}) does the same.
 Open log files and command logs are not affected.
 {p_end}
 

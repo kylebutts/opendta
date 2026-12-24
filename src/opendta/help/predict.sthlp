@@ -46,6 +46,14 @@ Creates a variable with predictions, residuals or related statistics from the la
 {p_end}
 
 {phang}
+{opt dfb:eta(varname)} {opt dfi:ts} {opt cov:ratio} {opt w:elsch} DFBETA of a covariate, DFITS, COVRATIO and Welsch distance after regress, in the estimation sample.
+{p_end}
+
+{phang}
+{opt pr(a,b)} {opt e(a,b)} {opt ys:tar(a,b)} after regress: the probability that y is between a and b, its mean given that it is, and its mean when it is censored at a and b. The limits are numbers or variables; a missing limit ({cmd:.}) is open.
+{p_end}
+
+{phang}
 {opt sc:ore} equation-level scores.
 {p_end}
 

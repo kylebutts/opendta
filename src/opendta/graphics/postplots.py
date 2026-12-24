@@ -1,6 +1,7 @@
 """Diagnostic and postestimation plots: marginsplot, lowess, qnorm,
-pnorm, rvfplot, rvpplot ([R] marginsplot, [R] lowess, [R] diagnostic
-plots, [R] regress postestimation diagnostic plots).
+pnorm, rvfplot, rvpplot, avplot, avplots, cprplot, acprplot, lvr2plot
+([R] marginsplot, [R] lowess, [R] diagnostic plots, [R] regress
+postestimation diagnostic plots).
 
 The drawing is OpenDTA's engine; titles and axes follow the defaults
 described in the manuals (VERIFY text details)."""
@@ -13,6 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..core.errors import StataError
+from ..core.formats import format_value
 from ..lang.syntax import parse_standard
 from ..lazy import lazy
 from . import data as D
@@ -161,47 +163,241 @@ def pnorm(s: "Session", text: str):
 
 
 # ---------------------------------------------------------------------------
-# rvfplot, rvpplot (after regress)
+# after regress and anova: rvfplot, rvpplot, avplot, avplots, cprplot, acprplot, lvr2plot
+# ([R] regress postestimation diagnostic plots; messages and points: compat 2017)
 # ---------------------------------------------------------------------------
 
-def _resid_fit(s: "Session"):
-    from ..estimation.postest import esample, xb_all
+_PLOT_OPTS = {"rlopts": 2, "addplot": 3}
+_SMOOTH_OPTS = {**_PLOT_OPTS, "lowess": 3, "lsopts": 2, "mspline": 3, "msopts": 2}
+
+
+def _fit(s: "Session"):
+    """The last regression (estimation/regpost.py), if the residual plots apply to it."""
+    from ..estimation.regpost import Fit, is_ols, vce_kind
     from ..estimation.results import current
     est = current(s)
-    if est.cmd not in ("regress", "anova"):
-        raise StataError(301, "last estimates not found")   # VERIFY
-    mask = esample(s)
-    xb, ok = xb_all(s, est)
-    y = s.data.get(est.depvar).data.astype(float)
-    m = mask & ok & (y < D.SYS)
-    return est, m, xb, y
+    if not is_ols(est):
+        raise StataError(301, "last estimates not found")
+    if vce_kind(s, est) in ("bootstrap", "svy"):
+        raise StataError(198, "option resid not allowed")
+    if not est.constant:
+        raise StataError(301, "not appropriate after regress, nocons")
+    return Fit(s, est)
+
+
+def _options(text: str, extra: dict = _PLOT_OPTS):
+    """(varlist, this command's options, style of the points, graph options as text)."""
+    p = parse_standard(text)
+    lopts, graw = split_layer_graph(p.options, {**layer_spec(), **extra})
+    return p.varlist.strip(), lopts, {k: v for k, v in lopts.items() if k not in extra}, graw
+
+
+def _style(lopts: dict, name: str) -> dict:
+    text = lopts.get(name)
+    return split_layer_graph(text, {**layer_spec(), "bands": 1, "n": 1})[0] if isinstance(text, str) else {}
+
+
+def _plot(s: "Session", layers: list, lopts: dict, graw: dict, xtitle: str, ytitle: str, note: str = "") -> Graph:
+    from .twoway import build
+    opts = graph_options(graw)
+    opts["_xtitle"], opts["_ytitle"] = xtitle, ytitle
+    if note:
+        opts.setdefault("note", {"lines": [note]})
+    opts.setdefault("legend", {"off": True})
+    if isinstance(lopts.get("addplot"), str):
+        layers = layers + build(s, lopts["addplot"])[0].panels[0].layers
+    return Graph(family="twoway", opts=opts, panels=[Panel("", layers)])
+
+
+def _ref_line(x: np.ndarray, y: np.ndarray, lopts: dict) -> Layer:
+    o = [int(np.argmin(x)), int(np.argmax(x))]
+    return Layer("line", x[o].tolist(), y[o].tolist(), {}, _style(lopts, "rlopts"), "")
 
 
 def rvfplot(s: "Session", text: str):
-    _p = parse_standard(text)
-    lopts, graw = split_layer_graph(_p.options, layer_spec())
-    est, m, xb, y = _resid_fit(s)
-    opts = graph_options(graw)
-    layers = [Layer("scatter", xb[m].tolist(), (y - xb)[m].tolist(), {}, {}, "Residuals")]
-    opts["_xtitle"], opts["_ytitle"] = "Fitted values", "Residuals"
-    opts.setdefault("yline", {"values": [0.0]})
-    return Graph(family="twoway", opts=opts, panels=[Panel("", layers)]), graw
+    _v, lopts, style, graw = _options(text)
+    f = _fit(s)
+    graw.setdefault("yline", "0")
+    layers = [Layer("scatter", f.yhat.tolist(), f.e.tolist(), {}, style, "Residuals")]
+    return _plot(s, layers, lopts, graw, "Fitted values", "Residuals"), graw
+
+
+def _model_variable(s: "Session", f, varlist: str) -> tuple[str, int]:
+    """The variable of rvpplot, cprplot and acprplot, and the position of its coefficient."""
+    if not varlist:
+        raise StataError(100, "varlist required")
+    if "." in varlist or "#" in varlist:
+        raise StataError(101, "factor variables and time-series operators not allowed")
+    names = s.expand_varlist(varlist)
+    if len(names) > 1:
+        raise StataError(103, "too many variables specified")
+    j = next((j for j, c in enumerate(f.cols) if c.name == names[0]), None)
+    if j is None and not any(c.var == names[0] for t in f.est.terms for c in t.comps):
+        raise StataError(398, f"{names[0]} is not in the model")
+    return names[0], -1 if j is None else j
 
 
 def rvpplot(s: "Session", text: str):
-    p = parse_standard(text)
-    lopts, graw = split_layer_graph(p.options, layer_spec())
-    names = s.expand_varlist(p.varlist)
-    if len(names) != 1:
-        raise StataError(102, "too few variables specified")
-    est, m, xb, y = _resid_fit(s)
-    x = D.numeric(s, names[0])
-    m = m & D.valid(x)
+    varlist, lopts, style, graw = _options(text)
+    f = _fit(s)
+    name, _j = _model_variable(s, f, varlist)
+    graw.setdefault("yline", "0")
+    x = D.numeric(s, name)[f.mask]
+    layers = [Layer("scatter", x.tolist(), f.e.tolist(), {}, style, "Residuals")]
+    return _plot(s, layers, lopts, graw, D.var_title(s, name), "Residuals"), graw
+
+
+def _added_column(s: "Session", f, name: str) -> tuple[str, np.ndarray, int]:
+    """(name, values, position in X or -1) of the variable of avplot, in the model or not."""
+    from ..estimation import fvars
+    from ..estimation.postest import _same
+    from ..estimation.results import _strip_b
+    for j, c in enumerate(f.cols):
+        if _same(c.name, name):
+            return _strip_b(c.name), f.X[:, j], j
+    absent = StataError(398, f"{name} has missing values\nyou must reestimate including {name}")
+    try:
+        terms = fvars.expand_fv(s.data, name)
+    except StataError:
+        raise absent from None
+    cols = fvars.build_design(s.data, terms, f.mask)
+    if len(cols) > 1:
+        raise StataError(103, "too many variables specified")
+    if fvars.term_missing(s.data, terms)[f.mask].any():
+        raise absent
+    for j, c in enumerate(f.cols):
+        if c.name == cols[0].name:          # an abbreviated name
+            return c.name, f.X[:, j], j
+    return cols[0].name, cols[0].values, -1
+
+
+def _avplot(s: "Session", f, name: str, lopts: dict, style: dict, graw: dict) -> tuple[Graph, float, float]:
+    from ..core.regdiag import added_variable
+    from ..estimation.regpost import vce_kind
+    name, x, j = _added_column(s, f, name)
+    ex, ey, b = added_variable(f.y, x, f.X if j < 0 else np.delete(f.X, j, axis=1), f.w)
+    kind = vce_kind(s, f.est)
+    if ex @ ex <= 1e-20 * (x @ x):      # collinear with the model. VERIFY the standard error
+        b, se = 0.0, 0.0
+    elif j >= 0:
+        k = [c is f.cols[j] for c in f.est.cols].index(True)
+        se = math.sqrt(f.est.V[k, k])
+    else:
+        w = np.ones(f.n) if f.w is None else f.w
+        r, df, sxx = ey - b * ex, f.est.extra["df_r"] - 1, float(w @ (ex * ex))
+        # the slope of the residuals as they are plotted, stored as float (compat 2017)
+        b = added_variable(ey.astype(np.float32).astype(float), ex.astype(np.float32).astype(float),
+                           np.zeros((f.n, 0)), f.w)[2]
+        if kind == "hc" or getattr(f.est, "clustvar", ""):
+            raise StataError(198, "OpenDTA: avplot of a variable that is not in the model needs vce(ols) "
+                                  "or vce(robust)")
+        se = math.sqrt(float(w @ (r * r)) / df / sxx)
+        if kind:        # vce(robust)
+            sc = w * (ex * r) ** 2 if f.est.wtype == "fweight" else (w * ex * r) ** 2
+            se = math.sqrt(float(sc.sum()) * (df + f.X.shape[1] + 1) / df) / sxx
+    num = lambda v, fmt="%10.0g": format_value(v, fmt, pad=False).strip()       # noqa: E731
+    t = num(b / se, "%9.2f") if se else "."
+    note = f"coef = {num(b)}, {'(robust) ' if kind else ''}se = {num(se)}, t = {t}"
+    layers = [Layer("scatter", ex.tolist(), ey.tolist(), {}, style, ""), _ref_line(ex, b * ex, lopts)]
+    return _plot(s, layers, lopts, graw, f"e( {name} | X )", f"e( {f.est.depvar} | X )", note), b, se
+
+
+def avplot(s: "Session", text: str):
+    varlist, lopts, style, graw = _options(text)
+    f = _fit(s)
+    if not varlist:
+        raise StataError(100, "varlist required")
+    if len(varlist.split()) > 1:
+        raise StataError(103, "too many variables specified")
+    g, b, se = _avplot(s, f, varlist, lopts, style, graw)
+    s.r = {"coef": b, "se": se}
+    return g, graw
+
+
+def avplots(s: "Session", text: str):
+    _v, lopts, style, graw = _options(text, {**_PLOT_OPTS, "rows": 1, "cols": 1})
+    f = _fit(s)
+    own = {k: v for k, v in graw.items() if k not in ("name", "saving", "nodraw", "title")}
+    kids = [_avplot(s, f, c.name, lopts, style, dict(own))[0] for c in f.cols]
     opts = graph_options(graw)
-    layers = [Layer("scatter", x[m].tolist(), (y - xb)[m].tolist(), {}, {}, "Residuals")]
-    opts["_xtitle"], opts["_ytitle"] = D.var_title(s, names[0]), "Residuals"
-    opts.setdefault("yline", {"values": [0.0]})
-    return Graph(family="twoway", opts=opts, panels=[Panel("", layers)]), graw
+    opts.update({k: int(lopts[k]) for k in ("rows", "cols") if k in lopts})
+    return Graph(family="combine", opts=opts, children=kids), graw
+
+
+def _smooths(x: np.ndarray, y: np.ndarray, lopts: dict) -> list[Layer]:
+    """The lowess and mspline curves of cprplot and acprplot."""
+    from ..core.regdiag import median_bands
+    out = []
+    if lopts.get("lowess") or lopts.get("lsopts"):
+        spec = {**layer_spec(), **LOWESS_OPTS}
+        lo = split_layer_graph(lopts["lsopts"], spec)[0] if isinstance(lopts.get("lsopts"), str) else {}
+        fit = lowess_fit(x, y, float(lo.get("bwidth", 0.8)), bool(lo.get("mean")), bool(lo.get("noweight")))
+        o = np.argsort(x, kind="stable")
+        out.append(Layer("line", x[o].tolist(), fit[o].tolist(), {},
+                         {k: v for k, v in lo.items() if k not in LOWESS_OPTS}, "lowess"))
+    if lopts.get("mspline") or lopts.get("msopts"):
+        ms = _style(lopts, "msopts")
+        kx, ky = median_bands(x, y, int(ms.pop("bands")) if ms.get("bands") else None)
+        n = int(ms.pop("n", 10)) + 1
+        gx, gy = kx, ky
+        if len(kx) > 2:
+            from scipy.interpolate import CubicSpline
+            gx = np.concatenate([np.linspace(a, b, n, endpoint=False) for a, b in zip(kx, kx[1:])] + [kx[-1:]])
+            gy = CubicSpline(kx, ky, bc_type="natural")(gx)     # VERIFY the end conditions
+        out.append(Layer("line", gx.tolist(), gy.tolist(), {}, ms, "median spline"))
+    return out
+
+
+def _component_plot(s: "Session", text: str, augmented: bool):
+    from ..core.regdiag import ols
+    varlist, lopts, style, graw = _options(text, _SMOOTH_OPTS)
+    f = _fit(s)
+    name, j = _model_variable(s, f, varlist)
+    if j < 0:
+        raise StataError(398, f"{name} is not in the model")
+    x = f.X[:, j]
+    if augmented:       # the square of the variable enters the regression
+        b, e, _ = ols(np.column_stack([f.X, x * x]), f.y, f.w)
+        y = e + b[j] * x + b[-1] * x * x
+        title = "Augmented component plus residual"
+    else:
+        b, e, _ = ols(f.X, f.y, f.w)
+        y = e + b[j] * x
+        title = "Component plus residual"
+    c, r, _ = ols(np.column_stack([x, np.ones(f.n)]), y, f.w)
+    layers = [Layer("scatter", x.tolist(), y.tolist(), {}, style, ""), _ref_line(x, y - r, lopts), *_smooths(x, y, lopts)]
+    return _plot(s, layers, lopts, graw, D.var_title(s, name), title), graw
+
+
+def cprplot(s: "Session", text: str):
+    return _component_plot(s, text, False)
+
+
+def acprplot(s: "Session", text: str):
+    return _component_plot(s, text, True)
+
+
+def lvr2plot(s: "Session", text: str):
+    from ..estimation.postest import predict_values
+    from ..estimation.regpost import is_ols, vce_kind
+    from ..estimation.results import current
+    varlist, lopts, style, graw = _options(text)
+    if varlist:
+        raise StataError(101, "varlist not allowed")
+    est = current(s)
+    if is_ols(est):
+        kind = vce_kind(s, est)
+        if kind == "robust":
+            raise StataError(198, "leverage plot not available after robust estimation")
+        if kind:
+            raise StataError(198, "option hat not allowed")
+    f = _fit(s)
+    h = predict_values(s, est, "hat")[f.mask]
+    x = f.e ** 2 / float(f.e @ f.e)
+    graw.setdefault("yline", f"{float(h.mean())!r}")
+    graw.setdefault("xline", f"{float(x.mean())!r}")
+    layers = [Layer("scatter", x.tolist(), h.tolist(), {}, style, "")]
+    return _plot(s, layers, lopts, graw, "Normalized residual squared", "Leverage"), graw
 
 
 # ---------------------------------------------------------------------------

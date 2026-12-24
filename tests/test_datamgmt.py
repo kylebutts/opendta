@@ -250,6 +250,35 @@ def test_webuse_default_address(run):
     assert "https://example.org/data/" in run("webuse query")
 
 
+def test_webuse_downloads_with_user_agent(run, tmp_path, monkeypatch):
+    run(BASE + f'save "{tmp_path / "auto.dta"}", replace')
+    payload = (tmp_path / "auto.dta").read_bytes()
+    seen = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return payload
+
+    def fake_urlopen(req, timeout=None, context=None):
+        seen["url"] = req.full_url
+        seen["user_agent"] = req.get_header("User-agent")
+        return Response()
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    run("webuse set https://example.org/data")
+    run("webuse auto, clear")
+    assert seen["url"] == "https://example.org/data/auto.dta"
+    assert seen["user_agent"].startswith("OpenDTA/")
+    assert run.session.data.nobs == 6
+    assert run.session.data.filename == "https://example.org/data/auto.dta"
+
+
 # ---------------------------------------------------------------------------
 # ICD codes (public-domain CMS tables)
 # ---------------------------------------------------------------------------

@@ -121,6 +121,16 @@ def test_files(hrun, tmp_path, monkeypatch):
     assert "save arq, replace" in out
 
 
+def test_webuse_failure_is_not_a_local_file(hrun, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr("urllib.request.urlopen", fail)
+    out = hrun("webuse auto")
+    assert "could not download https://www.stata-press.com/data/r14/auto.dta" in out
+    assert "looked for" not in out
+
+
 def test_layout_and_styles():
     pieces = render(Explanation("What happened.", "Why it happened.", "do this", "regress"), 79)
     text = "".join(t for t, _ in pieces)

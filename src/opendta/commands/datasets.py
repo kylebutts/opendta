@@ -141,9 +141,12 @@ def cmd_webuse(s: "Session", args: str) -> None:
     name = words[0] if words[0].endswith(".dta") else words[0] + ".dta"
     url = s.settings.get("webuse_url", WEBUSE_DEFAULT) + name
     import urllib.request
+    from .. import __version__
     from ..updater import ssl_context
+    # stata-press.com refuses Python's default User-Agent with 403
+    req = urllib.request.Request(url, headers={"User-Agent": f"OpenDTA/{__version__}"})
     try:
-        with urllib.request.urlopen(url, timeout=30, context=ssl_context()) as r:
+        with urllib.request.urlopen(req, timeout=30, context=ssl_context()) as r:
             data = r.read()
     except Exception:   # noqa: BLE001
         raise StataError(601, f"file {url} not found")

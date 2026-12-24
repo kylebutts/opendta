@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path, PureWindowsPath
 
+import pytest
+
 from opendta import shell_command
 
 
@@ -66,6 +68,43 @@ def test_source_install_writes_wrapper_without_console_script(tmp_path, monkeypa
     assert text.startswith("#!/bin/sh\nexec ")
     assert "'-m'" not in text and "-m opendta \"$@\"" in text
     assert dest.stat().st_mode & 0o111
+
+
+def test_console_script_already_in_the_folder_is_kept(tmp_path, monkeypatch):
+    # Python in /usr/local/bin: pip put the console script exactly where the link would go
+    (tmp_path / "python3").write_bytes(b"")
+    script = tmp_path / "opendta"
+    script.write_text("#!/usr/local/bin/python3\n")
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python3"))
+    res = shell_command.install_linux(system_bin=tmp_path, home=tmp_path / "home")
+    assert res.already and res.command == script
+    assert not script.is_symlink() and script.read_text() == "#!/usr/local/bin/python3\n"
+
+
+@pytest.mark.parametrize("frozen", [True, False])
+def test_a_file_that_is_not_ours_is_not_replaced(tmp_path, monkeypatch, frozen):
+    _freeze(monkeypatch, tmp_path / "app/python")
+    monkeypatch.setattr(sys, "frozen", frozen)
+    monkeypatch.setattr(shell_command, "_run_osascript_admin", lambda cmd: pytest.fail(cmd))
+    dest = tmp_path / "bin/opendta"
+    dest.parent.mkdir()
+    dest.write_bytes(b"someone else's program \xff\xfe")
+    with pytest.raises(shell_command.ShellCommandError, match="not created by OpenDTA"):
+        shell_command.install_macos(dest.parent)
+    assert dest.read_bytes() == b"someone else's program \xff\xfe"
+
+
+def test_an_older_link_or_wrapper_is_replaced(tmp_path, monkeypatch):
+    dest = tmp_path / "bin/opendta"
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "venv/bin/python"))
+    shell_command.install_macos(dest.parent)
+    assert dest.is_file() and not dest.is_symlink()
+    for exe in (tmp_path / "old/OpenDTA", tmp_path / "new/OpenDTA"):
+        _freeze(monkeypatch, exe)
+        assert not shell_command.install_macos(dest.parent).already
+        assert dest.is_symlink() and dest.resolve() == exe.resolve()
 
 
 def test_macos_asks_for_admin_when_not_writable(tmp_path, monkeypatch):
@@ -182,7 +221,6 @@ def test_install_windows_adds_folder_to_user_path():
 
 
 def test_gui_help_menu_installs_the_command(tmp_path, monkeypatch):
-    import pytest
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841

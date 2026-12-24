@@ -19,6 +19,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
+from . import i18n
+
 NAME = "opendta"
 MACOS_BIN = Path("/usr/local/bin")
 LINUX_BIN = Path("/usr/local/bin")
@@ -57,11 +59,25 @@ def _posix_payload() -> tuple[Path | None, str | None]:
 def _same_command(dest: Path, target: Path | None, wrapper: str | None) -> bool:
     try:
         if wrapper is None:
-            return dest.is_symlink() and dest.resolve() == target.resolve()
+            # also true when the console script itself is at dest (Python in /usr/local/bin):
+            # a link there would replace the script and point to itself
+            return dest.samefile(target)
         return (dest.is_file() and not dest.is_symlink()
-                and dest.read_text(encoding="utf-8") == wrapper)
+                and dest.read_text(encoding="utf-8", errors="replace") == wrapper)
     except OSError:
         return False
+
+
+def _replaceable(dest: Path) -> bool:
+    """A link or a wrapper from an earlier installation. Any other file (a console script
+    from pip, a script of the user's) is not ours to delete."""
+    if dest.is_symlink():
+        return True
+    try:
+        text = dest.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return text.startswith("#!/bin/sh\nexec ") and text.endswith(' -m opendta "$@"\n')
 
 
 def _install_file(dest: Path, target: Path | None, wrapper: str | None) -> None:
@@ -69,6 +85,12 @@ def _install_file(dest: Path, target: Path | None, wrapper: str | None) -> None:
         raise ShellCommandError(f"{dest} is a directory")
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_symlink() or dest.exists():
+        if not _replaceable(dest):
+            raise ShellCommandError(i18n.L(
+                f"{dest} already exists and was not created by OpenDTA. Rename or remove it "
+                "and try again.",
+                f"{dest} já existe e não foi criado pelo OpenDTA. Renomeie ou remova esse "
+                "arquivo e tente de novo."))
         dest.unlink()
     if wrapper is None:
         dest.symlink_to(target)

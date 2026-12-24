@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -656,6 +657,56 @@ class MainWindow(QMainWindow, WindowLayout):
                               "o OpenDTA não é afiliado à StataCorp.<br>"
                               '<a href="https://github.com/yaskepalhares/opendta">'
                               "github.com/yaskepalhares/opendta</a>"))
+
+    def install_shell_command(self) -> None:
+        from .. import shell_command
+        title = tr("Install 'opendta' Command in PATH")
+        try:
+            res = shell_command.install()
+        except shell_command.ShellCommandError as exc:
+            QMessageBox.warning(self, title, i18n.L(
+                f"Could not install the opendta command:\n\n{exc}",
+                f"Não foi possível instalar o comando opendta:\n\n{exc}"))
+            return
+        cmd, folder = str(res.command), str(res.directory)
+        if res.already:
+            if sys.platform == "win32":
+                msg = i18n.L(
+                    "The opendta command is already installed: the folder below is in your "
+                    f"user PATH.\n\n{folder}",
+                    "O comando opendta já está instalado: a pasta abaixo está no seu PATH de "
+                    f"usuário.\n\n{folder}")
+            else:
+                msg = i18n.L(
+                    f"The opendta command is already installed:\n\n{cmd}",
+                    f"O comando opendta já está instalado:\n\n{cmd}")
+        elif sys.platform == "win32":
+            msg = i18n.L(
+                f"The opendta command was added to your user PATH:\n\n{folder}\n\n"
+                "Open a new terminal window (cmd, PowerShell or Windows Terminal) to use it. "
+                "For example:\n\n    opendta -b do file.do",
+                f"O comando opendta foi adicionado ao seu PATH de usuário:\n\n{folder}\n\n"
+                "Abra uma nova janela de terminal (cmd, PowerShell ou Windows Terminal) para "
+                "usá-lo. Por exemplo:\n\n    opendta -b do file.do")
+        elif res.on_path:
+            msg = i18n.L(
+                f"The opendta command is now in your PATH:\n\n{cmd}\n\n"
+                "Open a new terminal window to use it. For example:\n\n"
+                "    opendta --console\n    opendta -b do file.do",
+                f"O comando opendta agora está no seu PATH:\n\n{cmd}\n\n"
+                "Abra uma nova janela de terminal para usá-lo. Por exemplo:\n\n"
+                "    opendta --console\n    opendta -b do file.do")
+        else:
+            msg = i18n.L(
+                f"The opendta command was installed at:\n\n{cmd}\n\n"
+                f"but the folder {folder} is not in your PATH. Add it to your shell startup "
+                "file (~/.zshrc, ~/.bashrc or ~/.profile), for example:\n\n"
+                f'    export PATH="{folder}:$PATH"',
+                f"O comando opendta foi instalado em:\n\n{cmd}\n\n"
+                f"mas a pasta {folder} não está no seu PATH. Acrescente-a ao arquivo de "
+                "inicialização do shell (~/.zshrc, ~/.bashrc ou ~/.profile), por exemplo:\n\n"
+                f'    export PATH="{folder}:$PATH"')
+        QMessageBox.information(self, title, msg)
 
     def refresh_state(self) -> None:
         if hasattr(self, "act_hints"):

@@ -41,6 +41,14 @@ No Windows, ative o ambiente com `.venv\Scripts\activate`. Extras opcionais: `pi
 | `opendta --console` | console de texto (prompt `. `) |
 | `opendta -b do arquivo.do` | modo batch: grava `arquivo.log` na pasta atual, como o `stata -b` |
 
+Ele também abre o console de texto (`--console`) e o modo batch (`-b do arquivo.do`, que grava
+`arquivo.log` na pasta atual, como o `stata -b`).
+
+O aplicativo instalado pode acrescentar esse mesmo comando ao seu PATH: em **Ajuda → Instalar o
+comando 'opendta' no PATH**. No macOS e no Linux ele cria um link para o aplicativo (ou para o
+script de console de uma instalação pelo código-fonte); no Windows ele acrescenta a pasta do
+programa ao PATH do usuário. Abra uma nova janela de terminal para usá-lo.
+
 ## Primeiros passos
 
 A janela tem as partes conhecidas: Results, Command, Review, Variables e Properties, além do Data Editor (`browse`, `edit`), do Do-file Editor (`doedit`), do Viewer (`help`) e da janela de gráficos. Digite os comandos na janela Command, ou abra um do-file e rode com Ctrl+D (⌘+D).

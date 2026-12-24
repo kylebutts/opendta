@@ -230,6 +230,7 @@ class WindowLayout:
         self.act_superscript.triggered.connect(self._toggle_superscript)
         m.addAction(self.act_superscript)
         m.addSeparator()
+        self._action(m, "Install 'opendta' Command in PATH", self.install_shell_command)
         self._action(m, "Check for Updates...", lambda: self.updates.check_now())
         self._action(m, "About OpenDTA", self.show_about)
 

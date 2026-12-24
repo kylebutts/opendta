@@ -188,6 +188,15 @@ def test_install_linux_falls_back_to_local_bin(tmp_path, monkeypatch):
     assert not res.already and res.on_path
 
 
+def test_windows_wrapper_works_in_a_folder_with_accents(tmp_path, monkeypatch):
+    folder = tmp_path / "João"
+    folder.mkdir()
+    monkeypatch.setattr(sys, "executable", r"C:\Users\João\Python312\python.exe")
+    shell_command._windows_launcher(folder, frozen=False)
+    text = (folder / "opendta.cmd").read_bytes().decode("ascii")
+    assert text.splitlines() == ['@"%~dp0python.exe" -m opendta %*']
+
+
 def test_install_windows_adds_folder_to_user_path():
     class Key:
         def __enter__(self):

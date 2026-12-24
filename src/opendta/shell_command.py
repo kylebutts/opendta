@@ -229,8 +229,9 @@ def _windows_launcher(folder: PureWindowsPath, frozen: bool) -> None:
     folder_path = Path(str(folder))
     if (folder_path / "opendta.exe").exists() or (folder_path / "opendta.cmd").exists():
         return
-    python = str(PureWindowsPath(sys.executable))
-    wrapper = f'@"{python}" -m opendta %*\r\n'
+    # %~dp0 is the folder of the .cmd, the same as Python's: cmd does not read the file as
+    # UTF-8, so a folder with accents (C:\Users\João) cannot be written in it
+    wrapper = f'@"%~dp0{PureWindowsPath(sys.executable).name}" -m opendta %*\n'
     try:
         (folder_path / "opendta.cmd").write_text(wrapper, encoding="utf-8")
     except OSError as exc:

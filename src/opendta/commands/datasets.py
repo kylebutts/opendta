@@ -143,9 +143,9 @@ def cmd_webuse(s: "Session", args: str) -> None:
     import urllib.request
     from .. import __version__
     from ..updater import ssl_context
-    # stata-press.com refuses Python's default User-Agent with 403
-    req = urllib.request.Request(url, headers={"User-Agent": f"OpenDTA/{__version__}"})
     try:
+        # stata-press.com refuses Python's default User-Agent with 403
+        req = urllib.request.Request(url, headers={"User-Agent": f"OpenDTA/{__version__}"})
         with urllib.request.urlopen(req, timeout=30, context=ssl_context()) as r:
             data = r.read()
     except Exception:   # noqa: BLE001

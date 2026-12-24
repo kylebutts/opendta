@@ -279,6 +279,13 @@ def test_webuse_downloads_with_user_agent(run, tmp_path, monkeypatch):
     assert run.session.data.filename == "https://example.org/data/auto.dta"
 
 
+def test_webuse_address_without_http(run):
+    # urllib refuses the address before connecting: still "not found", not a syntax error
+    run("webuse set www.example.org/data")
+    out = run("webuse auto, clear")
+    assert "file www.example.org/data/auto.dta not found" in out and "r(601)" in out
+
+
 # ---------------------------------------------------------------------------
 # ICD codes (public-domain CMS tables)
 # ---------------------------------------------------------------------------

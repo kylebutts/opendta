@@ -120,7 +120,10 @@ def _run_osascript_admin(shell_command: str) -> None:
         raise ShellCommandError(f"could not ask for administrator privileges: {exc}") from exc
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip()
-        raise ShellCommandError(detail or "the administrator password prompt was cancelled")
+        if not detail or "(-128)" in detail:        # userCanceledErr, in any system language
+            detail = i18n.L("The administrator password prompt was cancelled.",
+                            "O pedido da senha de administrador foi cancelado.")
+        raise ShellCommandError(detail)
 
 
 def _dir_on_path(directory: Path) -> bool:
@@ -160,7 +163,22 @@ def _install_posix(bin_dir: Path, *, allow_admin: bool) -> InstallResult:
     return InstallResult(dest, bin_dir, already=already, on_path=_dir_on_path(bin_dir))
 
 
+def _on_disk_image(exe: Path) -> bool:
+    """Whether the .app was opened from the mounted .dmg (a read-only volume) or from the
+    temporary copy that macOS makes of a downloaded app (App Translocation). That path
+    disappears when the image is ejected or the app is closed."""
+    if "AppTranslocation" in exe.parts:
+        return True
+    return sys.platform == "darwin" and bool(os.statvfs(exe).f_flag & os.ST_RDONLY)
+
+
 def install_macos(bin_dir: Path | None = None) -> InstallResult:
+    if getattr(sys, "frozen", False) and _on_disk_image(Path(sys.executable)):
+        raise ShellCommandError(i18n.L(
+            "OpenDTA is running from the disk image or from a temporary copy. Move it to the "
+            "Applications folder, open it from there and try again.",
+            "O OpenDTA está sendo executado da imagem de disco ou de uma cópia temporária. "
+            "Mova-o para a pasta Aplicativos, abra-o de lá e tente de novo."))
     return _install_posix(bin_dir or MACOS_BIN, allow_admin=True)
 
 

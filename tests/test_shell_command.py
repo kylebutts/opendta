@@ -3,6 +3,7 @@
 import os
 import sys
 from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
 
 import pytest
 
@@ -128,6 +129,33 @@ def test_macos_asks_for_admin_when_not_writable(tmp_path, monkeypatch):
     res = shell_command.install_macos(bin_dir)
     assert len(calls) == 1 and "mkdir -p" in calls[0] and "ln -s" in calls[0]
     assert (bin_dir / "opendta").is_symlink() and not res.already
+
+
+def test_macos_does_not_link_to_a_disk_image(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    # the temporary copy of App Translocation
+    _freeze(monkeypatch, tmp_path / "AppTranslocation/1A2B/d/OpenDTA.app/Contents/MacOS/OpenDTA")
+    with pytest.raises(shell_command.ShellCommandError, match="Applications folder"):
+        shell_command.install_macos(bin_dir)
+    # the mounted .dmg
+    _freeze(monkeypatch, tmp_path / "OpenDTA.app/Contents/MacOS/OpenDTA")
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(os, "ST_RDONLY", 1, raising=False)
+    monkeypatch.setattr(os, "statvfs", lambda path: SimpleNamespace(f_flag=1), raising=False)
+    with pytest.raises(shell_command.ShellCommandError, match="Applications folder"):
+        shell_command.install_macos(bin_dir)
+    assert not bin_dir.exists()
+
+
+def test_cancelled_password_prompt_has_a_clear_message(monkeypatch):
+    def run(args, **kwargs):
+        assert args[0] == "osascript"
+        return SimpleNamespace(returncode=1, stdout="",
+                               stderr="0:119: execution error: User canceled. (-128)\n")
+    monkeypatch.setattr(shell_command.subprocess, "run", run)
+    with pytest.raises(shell_command.ShellCommandError) as err:
+        shell_command._run_osascript_admin("true")
+    assert str(err.value) == "The administrator password prompt was cancelled."
 
 
 def test_admin_shell_command_wrapper_is_one_line(tmp_path):

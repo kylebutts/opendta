@@ -252,7 +252,8 @@ def cmd_regress(s: "Session", args: str) -> None:
     F = SYS
     df_m_robust = len(slopes)
     if smp.vce == "ols":
-        F = (mss / df_m) / s2 if df_m > 0 else 0.0
+        # an exact fit (rss = 0) has no F
+        F = 0.0 if df_m == 0 else (mss / df_m) / s2 if s2 > 0 else SYS
     elif smp.vce == "cluster" and np.linalg.matrix_rank(Vb, tol=1e-12 * max(np.abs(Vb).max(), 1e-300)) < k:
         # few clusters: V has rank smaller than k; Stata shows F(rank-1, G-1) with a missing value
         # (compat 0501). VERIFY the general case.
@@ -288,6 +289,13 @@ def cmd_regress(s: "Session", args: str) -> None:
     df_m_report = df_m if smp.vce == "ols" else df_m_robust
     est = Estimates("regress", smp.depname, names, b_full, V_full, smp.n, "t", df_r)
     est.rows = rows_from_columns(smp.cols, bmap, semap, ds, constant=smp.constant)
+    if rss == 0:        # an exact fit: no standard errors, zero coefficients shown as omitted (compat 2012)
+        for r in est.rows:
+            if r.kind == "coef":
+                r.se = SYS
+                if r.b == 0:
+                    r.kind = "omitted"
+        rank = 0
     est.cols = smp.cols
     est.constant = smp.constant
     est.terms = smp.terms
@@ -300,11 +308,14 @@ def cmd_regress(s: "Session", args: str) -> None:
                  "mss": mss, "rss": rss, "r2_a": r2_a, "ll": ll, "ll_0": ll_0, "rank": rank,
                  "tss": tss, "anova_df_m": df_m}
     est.wtype = smp.wtype
+    est.wexp = smp.p.weight[1] if smp.p.weight else ""
     est.resid_df = df_r
     est.s2 = s2
     est.XtWXi_full = None
     scalars = [("N", N), ("df_m", df_m_report), ("df_r", df_r), ("F", F), ("r2", r2), ("rmse", rmse),
                ("mss", mss), ("rss", rss), ("r2_a", r2_a), ("ll", ll), ("ll_0", ll_0), ("rank", rank)]
+    if rss == 0:
+        scalars = [x for x in scalars if x[0] not in ("ll", "ll_0") or x[1] < SYS]
     if n_clust is not None:
         scalars.insert(1, ("N_clust", n_clust))   # VERIFY position
     macros = [("cmdline", cmdline("regress", args)), ("title", "Linear regression"),

@@ -1,0 +1,978 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2017_regress_influence_plots.log
+  log type:  text
+ opened on:  23 Dec 2026, 23:19:26
+
+. * Phase 47: predict after regress (dfbeta(), dfits, covratio, welsch, pr(), e(), ystar()), dfbeta and
+. * the diagnostic plots ([R] regress postestimation). Data generated here.
+. version 14
+
+. clear
+
+. set seed 2015
+
+. set obs 60
+number of observations (_N) was 0, now 60
+
+. gen id = _n
+
+. gen t = _n
+
+. gen x1 = round(10 * runiform(), .1)
+
+. gen x2 = round(5 * runiform() + .3 * x1, .1)
+
+. gen g = 1 + mod(_n * 7, 3)
+
+. gen f = mod(int(_n / 2), 2)
+
+. gen e = round((1 + .3 * x1) * invnormal(runiform()), .01)
+
+. gen y = 10 + 2 * x1 - x2 + 1.5 * (g == 2) - 2 * (g == 3) + f + e
+
+. label variable x1 "First predictor"
+
+. label variable y "Outcome"
+
+. gen lo = 15 if mod(_n, 5) != 0
+(12 missing values generated)
+
+. gen hi = 25 if mod(_n, 7) != 0
+(8 missing values generated)
+
+. gen w = 1 + mod(_n, 4)
+
+. replace y = . in 58
+(1 real change made, 1 to missing)
+
+. replace x2 = . in 59
+(1 real change made, 1 to missing)
+
+. capture program drop tt
+
+. program tt
+  1.   capture noisily `0'
+  2.   display "rc=" _rc
+  3. end
+
+. 
+. display "=== predict"
+=== predict
+
+. quietly regress y x1 x2 i.g if _n < 50
+
+. foreach p in xb residuals score stdp stdf stdr hat leverage rstandard rstudent cooksd {
+  2.   tt predict q_`p', `p'
+  3. }
+(1 missing value generated)
+rc=0
+(2 missing values generated)
+rc=0
+(2 missing values generated)
+rc=0
+(1 missing value generated)
+rc=0
+(1 missing value generated)
+rc=0
+(1 missing value generated)
+rc=0
+(1 missing value generated)
+rc=0
+(1 missing value generated)
+rc=0
+(2 missing values generated)
+rc=0
+(2 missing values generated)
+rc=0
+(2 missing values generated)
+rc=0
+
+. describe q_*
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+q_xb            float   %9.0g                 Linear prediction
+q_residuals     float   %9.0g                 Residuals
+q_score         float   %9.0g                 Residuals
+q_stdp          float   %9.0g                 S.E. of the prediction
+q_stdf          float   %9.0g                 S.E. of the forecast
+q_stdr          float   %9.0g                 S.E. of the residual
+q_hat           float   %9.0g                 Leverage
+q_leverage      float   %9.0g                 Leverage
+q_rstandard     float   %9.0g                 Standardized residuals
+q_rstudent      float   %9.0g                 Studentized residuals
+q_cooksd        float   %9.0g                 Cook's D
+
+. tt predict p1, dfbeta(x1)
+(11 missing values generated)
+rc=0
+
+. tt predict p1, dfbeta(x1)
+variable p1 already defined
+rc=110
+
+. tt predict p2, dfbeta(2.g)
+(11 missing values generated)
+rc=0
+
+. tt predict p3, dfbeta(1.g)
+(60 missing values generated)
+rc=0
+
+. tt predict p4, dfits
+(11 missing values generated)
+rc=0
+
+. tt predict p5, covratio
+(11 missing values generated)
+rc=0
+
+. tt predict p6, welsch
+(11 missing values generated)
+rc=0
+
+. tt predict p7, pr(10,20)
+(1 missing value generated)
+rc=0
+
+. tt predict p8, pr(lo,hi)
+(1 missing value generated)
+rc=0
+
+. tt predict p9, pr(.,20)
+(1 missing value generated)
+rc=0
+
+. tt predict p10, pr(10,.)
+(1 missing value generated)
+rc=0
+
+. tt predict p11, pr(20,10)
+(1 missing value generated)
+rc=0
+
+. tt predict p12, e(10,20)
+(1 missing value generated)
+rc=0
+
+. tt predict p13, e(lo,hi)
+(1 missing value generated)
+rc=0
+
+. tt predict p14, e(.,20)
+(1 missing value generated)
+rc=0
+
+. tt predict p15, ystar(10,20)
+(1 missing value generated)
+rc=0
+
+. tt predict p16, ystar(lo,hi)
+(1 missing value generated)
+rc=0
+
+. tt predict p17, ystar(.,20)
+(1 missing value generated)
+rc=0
+
+. tt predict p18, ystar(10.5,1e3)
+(1 missing value generated)
+rc=0
+
+. tt predict byte p19, pr(-5,20)
+(1 missing value generated)
+rc=0
+
+. describe p*
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+p1              float   %9.0g                 Dfbeta x1
+p2              float   %9.0g                 Dfbeta 2.g
+p3              float   %9.0g                 Dfbeta 1b.g
+p4              float   %9.0g                 Dfits
+p5              float   %9.0g                 Covratio
+p6              float   %9.0g                 Welsch distance
+p7              float   %9.0g                 Pr(10<y<20)
+p8              float   %9.0g                 Pr(lo<y<hi)
+p9              float   %9.0g                 Pr(y<20)
+p10             float   %9.0g                 Pr(y>10)
+p11             float   %9.0g                 Pr(20<y<10)
+p12             float   %9.0g                 E(y|10<y<20)
+p13             float   %9.0g                 E(y|lo<y<hi)
+p14             float   %9.0g                 E(y|y<20)
+p15             float   %9.0g                 E(y*|10<y<20)
+p16             float   %9.0g                 E(y*|lo<y<hi)
+p17             float   %9.0g                 E(y*|y<20)
+p18             float   %9.0g                 E(y*|10.5<y<1e3)
+p19             byte    %8.0g                 Pr(-5<y<20)
+
+. format p1-p18 %9.4f
+
+. list p1-p9 in 1/12, noobs
+
+  +--------------------------------------------------------------------------------+
+  |      p1        p2   p3        p4       p5        p6       p7       p8       p9 |
+  |--------------------------------------------------------------------------------|
+  | -0.2482    0.2599    .    0.4904   0.9693    3.5785   0.6897   0.0794   0.9995 |
+  |  0.0259    0.0004    .    0.0633   1.2058    0.4562   0.8005   0.8517   0.8020 |
+  | -0.0744   -0.1268    .    0.1976   1.1569    1.4273   0.7700   0.1224   0.9989 |
+  |  0.0159   -0.0276    .   -0.0433   1.2009   -0.3105   0.8896   0.2571   0.9947 |
+  | -0.0350   -0.0005    .    0.0641   1.2457    0.4688   0.2398   1.0000   1.0000 |
+  |--------------------------------------------------------------------------------|
+  | -0.0168   -0.0658    .    0.0940   1.1840    0.6738   0.9191   0.3299   0.9905 |
+  |  0.0100   -0.0399    .   -0.0737   1.2350   -0.5371   0.9431   0.4828   0.9743 |
+  | -0.1118   -0.0012    .   -0.2778   1.2099   -2.0605   0.6439   0.9262   0.6442 |
+  | -0.0003   -0.0015    .    0.0025   1.2371    0.0180   0.9296   0.3702   0.9874 |
+  | -0.4189   -0.3162    .   -0.6116   0.9006   -4.4934   0.0613   0.6412   0.0613 |
+  |--------------------------------------------------------------------------------|
+  | -0.0146   -0.0002    .    0.0938   1.1818    0.6719   0.8511   0.1972   0.9971 |
+  |  0.0231    0.0701    .   -0.1076   1.1948   -0.7753   0.8931   0.2640   0.9944 |
+  +--------------------------------------------------------------------------------+
+
+. list p10-p18 in 1/12, noobs
+
+  +----------------------------------------------------------------------------------------+
+  |    p10       p11       p12       p13       p14       p15       p16       p17       p18 |
+  |----------------------------------------------------------------------------------------|
+  | 0.6901   -0.6897   12.6379   16.1876   11.2977   11.8238   15.0943   11.3017   11.9964 |
+  | 0.9985   -0.8005   16.8768   18.4483   16.8622   17.4846   17.9664   17.4835   17.7748 |
+  | 0.7711   -0.7700   12.9679   16.2967   11.9386   12.2960   15.1587   11.9473   12.4264 |
+  | 0.8949   -0.8896   13.7801   16.5795   13.2482   13.4156   15.4061   13.2838   13.4819 |
+  | 0.2398   -0.2398   11.5451    8.1453    8.1453   10.3706    8.1453    8.1453   10.7648 |
+  |----------------------------------------------------------------------------------------|
+  | 0.9286   -0.9191   14.1618   16.7249   13.7778   13.9201   15.5692   13.8369   13.9713 |
+  | 0.9687   -0.9431   14.9165   17.0531   14.7259   14.8933   15.9912   14.8613   14.9382 |
+  | 0.9997   -0.6439   17.5158   19.2923   17.5121   18.3974   19.0902   18.3973   19.0301 |
+  | 0.9423   -0.9296   14.3645   16.8069   14.0437   14.1838   15.6690   14.1190   14.2303 |
+  | 1.0000   -0.0613   18.8659   22.5218   18.8659   19.9305   23.4110   19.9305   24.0511 |
+  |----------------------------------------------------------------------------------------|
+  | 0.8540   -0.8511   13.4439   16.4590   12.7421   12.9604   15.2878   12.7633   13.0473 |
+  | 0.8987   -0.8931   13.8173   16.5932   13.3016   13.4653   15.4206   13.3391   13.5297 |
+  +----------------------------------------------------------------------------------------+
+
+. tt predict r1, dfbeta(e)
+variable e not found in list of covariates
+rc=111
+
+. tt predict r1, dfbeta(nosuch)
+variable nosuch not found
+rc=111
+
+. tt predict r1, dfbeta(x1 x2)
+invalid dfbeta() option;
+too many variables specified
+rc=103
+
+. tt predict r1, dfbeta(_cons)
+variable _cons not found
+rc=111
+
+. tt predict r1, dfbeta(g)
+variable g not found in list of covariates
+rc=111
+
+. tt predict r1, pr(10)
+invalid syntax
+rc=198
+
+. tt predict r1, pr(10,20,30)
+invalid syntax
+rc=198
+
+. tt predict r1, pr(nosuch,20)
+variable nosuch not found
+rc=111
+
+. tt predict r1, pr
+option pr not allowed
+rc=198
+
+. tt predict r1, e(10,20) pr(10,20)
+invalid syntax
+rc=198
+
+. tt predict r1, dfits welsch
+invalid syntax
+rc=198
+
+. tt predict r1 if _n < 20, dfits
+(41 missing values generated)
+rc=0
+
+. tt predict r2 if _n > 45, pr(10,20)
+(46 missing values generated)
+rc=0
+
+. tt predict r3, dfb(x1)
+(11 missing values generated)
+rc=0
+
+. tt predict r4, dfi
+(11 missing values generated)
+rc=0
+
+. tt predict r5, cov
+(11 missing values generated)
+rc=0
+
+. tt predict r6, w
+(11 missing values generated)
+rc=0
+
+. tt predict r7, ys(1,2)
+(1 missing value generated)
+rc=0
+
+. tt predict r8, df(x1)
+option df() not allowed
+rc=198
+
+. 
+. display "=== dfbeta"
+=== dfbeta
+
+. tt dfbeta x2 x1
+(11 missing values generated)
+                       _dfbeta_1: dfbeta(x1)
+(11 missing values generated)
+                       _dfbeta_2: dfbeta(x2)
+rc=0
+
+. tt dfbeta x1, stub(db)
+(11 missing values generated)
+                             db1: dfbeta(x1)
+rc=0
+
+. tt dfbeta x1, stub(db)
+(11 missing values generated)
+                             db2: dfbeta(x1)
+rc=0
+
+. tt dfbeta i.g
+(11 missing values generated)
+                       _dfbeta_3: dfbeta(2.g)
+(11 missing values generated)
+                       _dfbeta_4: dfbeta(3.g)
+rc=0
+
+. tt dfbeta 2.g
+(11 missing values generated)
+                       _dfbeta_5: dfbeta(2.g)
+rc=0
+
+. tt dfbeta g
+variable g not found in list of covariates
+rc=111
+
+. tt dfbeta e
+variable e not found in list of covariates
+rc=111
+
+. tt dfbeta nosuch
+variable nosuch not found
+rc=111
+
+. tt dfbeta, stub(1x)
+1x invalid name
+rc=198
+
+. describe _dfbeta_1 _dfbeta_3 db1
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+_dfbeta_1       float   %9.0g                 Dfbeta x1
+_dfbeta_3       float   %9.0g                 Dfbeta 2.g
+db1             float   %9.0g                 Dfbeta x1
+
+. drop _dfbeta_1
+
+. tt dfbeta x1
+(11 missing values generated)
+                       _dfbeta_1: dfbeta(x1)
+rc=0
+
+. drop _dfbeta_*
+
+. quietly regress y c.x1##i.g x2 f
+
+. tt dfbeta
+(2 missing values generated)
+                       _dfbeta_1: dfbeta(x1)
+(2 missing values generated)
+                       _dfbeta_2: dfbeta(2.g)
+(2 missing values generated)
+                       _dfbeta_3: dfbeta(3.g)
+(2 missing values generated)
+                       _dfbeta_4: dfbeta(2.g#c.x1)
+(2 missing values generated)
+                       _dfbeta_5: dfbeta(3.g#c.x1)
+(2 missing values generated)
+                       _dfbeta_6: dfbeta(x2)
+(2 missing values generated)
+                       _dfbeta_7: dfbeta(f)
+rc=0
+
+. drop _dfbeta_*
+
+. 
+. display "=== noconstant, weights and other standard errors"
+=== noconstant, weights and other standard errors
+
+. quietly regress y x1 x2, noconstant
+
+. tt predict s1, dfbeta(x1)
+(2 missing values generated)
+rc=0
+
+. tt predict s2, dfits
+(2 missing values generated)
+rc=0
+
+. tt predict s3, covratio
+(2 missing values generated)
+rc=0
+
+. tt predict s4, welsch
+(2 missing values generated)
+rc=0
+
+. tt predict s5, pr(10,20)
+(1 missing value generated)
+rc=0
+
+. tt dfbeta x1
+not appropriate after regress, nocons
+rc=301
+
+. summarize s*, format
+
+    Variable |        Obs        Mean    Std. Dev.       Min        Max
+-------------+---------------------------------------------------------
+          s1 |         58   -.0213387    .1237406  -.2662128   .4439354
+          s2 |         58    .0214829    .1781426  -.4626429   .4947155
+          s3 |         58    1.038407    .0748623   .7998809   1.151798
+          s4 |         58    .1651236     1.38236  -3.575367    3.92792
+          s5 |         59    .3883346    .1847388   .0744177   .6666051
+
+. foreach o in "[aw=w]" "[fw=w]" "[pw=w]" ", vce(robust)" ", vce(cluster g)" ", vce(hc3)" {
+  2.   display `"---- `o'"'
+  3.   quietly regress y x1 x2 `o'
+  4.   tt dfbeta x1
+  5.   foreach p in stdp stdf stdr hat leverage rstandard rstudent cooksd dfbeta(x1) dfits covratio welsch pr(10,20) e(10,20) ystar(10,20) {
+  6.     capture drop zz
+  7.     display "-- `p'"
+  8.     tt predict zz, `p'
+  9.     capture summarize zz
+ 10.     if _rc == 0 display r(N) " " %9.4f r(mean) " " %9.4f r(min) " " %9.4f r(max)
+ 11.   }
+ 12. }
+---- [aw=w]
+not possible after weighted regression
+rc=398
+-- stdp
+(1 missing value generated)
+rc=0
+59    0.6319    0.3880    0.9539
+-- stdf
+not possible with weighted data
+rc=135
+-- stdr
+not possible with weighted data
+rc=135
+-- hat
+(1 missing value generated)
+rc=0
+59    0.0516    0.0186    0.1126
+-- leverage
+(1 missing value generated)
+rc=0
+59    0.0516    0.0186    0.1126
+-- rstandard
+not possible with weighted data
+rc=135
+-- rstudent
+not possible with weighted data
+rc=135
+-- cooksd
+not possible with weighted data
+rc=135
+-- dfbeta(x1)
+not possible after weighted regression
+rc=398
+-- dfits
+not possible with weighted data
+rc=135
+-- covratio
+(2 missing values generated)
+rc=0
+58    1.0532    0.7082    1.1496
+-- welsch
+not possible with weighted data
+rc=135
+-- pr(10,20)
+(1 missing value generated)
+rc=0
+59    0.6282    0.0276    0.9213
+-- e(10,20)
+(1 missing value generated)
+rc=0
+59   14.9857   11.4598   18.9116
+-- ystar(10,20)
+(1 missing value generated)
+rc=0
+59   14.9651   10.2115   19.9699
+---- [fw=w]
+not possible after weighted regression
+rc=398
+-- stdp
+(1 missing value generated)
+rc=0
+59    0.3961    0.2432    0.5979
+-- stdf
+(1 missing value generated)
+rc=0
+59    2.8264    2.8078    2.8605
+-- stdr
+(1 missing value generated)
+rc=0
+59    2.7678    2.7326    2.7867
+-- hat
+(1 missing value generated)
+rc=0
+59    0.0209    0.0076    0.0457
+-- leverage
+(1 missing value generated)
+rc=0
+59    0.0209    0.0076    0.0457
+-- rstandard
+(2 missing values generated)
+rc=0
+58   -0.0844   -2.8157    2.0659
+-- rstudent
+(2 missing values generated)
+rc=0
+58   -0.0860   -2.8886    2.0906
+-- cooksd
+(2 missing values generated)
+rc=0
+58    0.0087    0.0000    0.0778
+-- dfbeta(x1)
+not possible after weighted regression
+rc=398
+-- dfits
+(2 missing values generated)
+rc=0
+58   -0.0106   -0.4956    0.4239
+-- covratio
+(2 missing values generated)
+rc=0
+58    1.0203    0.8830    1.0564
+-- welsch
+(2 missing values generated)
+rc=0
+58   -0.1273   -5.9917    5.1539
+-- pr(10,20)
+(1 missing value generated)
+rc=0
+59    0.6300    0.0257    0.9260
+-- e(10,20)
+(1 missing value generated)
+rc=0
+59   14.9836   11.4277   18.9391
+-- ystar(10,20)
+(1 missing value generated)
+rc=0
+59   14.9638   10.2014   19.9727
+---- [pw=w]
+option dfbeta() not allowed after robust estimation
+rc=198
+-- stdp
+(1 missing value generated)
+rc=0
+59    0.6635    0.3487    1.2842
+-- stdf
+option stdf not allowed after robust estimation
+rc=198
+-- stdr
+option stdr not allowed after robust estimation
+rc=198
+-- hat
+option hat not allowed after robust estimation
+rc=198
+-- leverage
+option leverage not allowed after robust estimation
+rc=198
+-- rstandard
+option rstandard not allowed after robust estimation
+rc=198
+-- rstudent
+option rstudent not allowed after robust estimation
+rc=198
+-- cooksd
+option cooksd not allowed after robust estimation
+rc=198
+-- dfbeta(x1)
+option dfbeta() not allowed after robust estimation
+rc=198
+-- dfits
+option dfits not allowed after robust estimation
+rc=198
+-- covratio
+option covratio not allowed after robust estimation
+rc=198
+-- welsch
+option welsch not allowed after robust estimation
+rc=198
+-- pr(10,20)
+option pr() not allowed after robust estimation
+rc=198
+-- e(10,20)
+option e() not allowed after robust estimation
+rc=198
+-- ystar(10,20)
+option ystar() not allowed after robust estimation
+rc=198
+---- , vce(robust)
+option dfbeta() not allowed after robust estimation
+rc=198
+-- stdp
+(1 missing value generated)
+rc=0
+59    0.6760    0.3419    1.2985
+-- stdf
+option stdf not allowed after robust estimation
+rc=198
+-- stdr
+option stdr not allowed after robust estimation
+rc=198
+-- hat
+option hat not allowed after robust estimation
+rc=198
+-- leverage
+option leverage not allowed after robust estimation
+rc=198
+-- rstandard
+option rstandard not allowed after robust estimation
+rc=198
+-- rstudent
+option rstudent not allowed after robust estimation
+rc=198
+-- cooksd
+option cooksd not allowed after robust estimation
+rc=198
+-- dfbeta(x1)
+option dfbeta() not allowed after robust estimation
+rc=198
+-- dfits
+option dfits not allowed after robust estimation
+rc=198
+-- covratio
+option covratio not allowed after robust estimation
+rc=198
+-- welsch
+option welsch not allowed after robust estimation
+rc=198
+-- pr(10,20)
+option pr() not allowed after robust estimation
+rc=198
+-- e(10,20)
+option e() not allowed after robust estimation
+rc=198
+-- ystar(10,20)
+option ystar() not allowed after robust estimation
+rc=198
+---- , vce(cluster g)
+option dfbeta() not allowed after robust estimation
+rc=198
+-- stdp
+(1 missing value generated)
+rc=0
+59    1.0893    0.8786    1.3717
+-- stdf
+option stdf not allowed after robust estimation
+rc=198
+-- stdr
+option stdr not allowed after robust estimation
+rc=198
+-- hat
+option hat not allowed after robust estimation
+rc=198
+-- leverage
+option leverage not allowed after robust estimation
+rc=198
+-- rstandard
+option rstandard not allowed after robust estimation
+rc=198
+-- rstudent
+option rstudent not allowed after robust estimation
+rc=198
+-- cooksd
+option cooksd not allowed after robust estimation
+rc=198
+-- dfbeta(x1)
+option dfbeta() not allowed after robust estimation
+rc=198
+-- dfits
+option dfits not allowed after robust estimation
+rc=198
+-- covratio
+option covratio not allowed after robust estimation
+rc=198
+-- welsch
+option welsch not allowed after robust estimation
+rc=198
+-- pr(10,20)
+option pr() not allowed after robust estimation
+rc=198
+-- e(10,20)
+option e() not allowed after robust estimation
+rc=198
+-- ystar(10,20)
+option ystar() not allowed after robust estimation
+rc=198
+---- , vce(hc3)
+option hat not allowed
+rc=198
+-- stdp
+(1 missing value generated)
+rc=0
+59    0.7039    0.3518    1.3658
+-- stdf
+option stdf not allowed
+rc=198
+-- stdr
+option stdr not allowed
+rc=198
+-- hat
+option hat not allowed
+rc=198
+-- leverage
+option hat not allowed
+rc=198
+-- rstandard
+option rstandard not allowed
+rc=198
+-- rstudent
+option rstudent not allowed
+rc=198
+-- cooksd
+option cooksd not allowed
+rc=198
+-- dfbeta(x1)
+option hat not allowed
+rc=198
+-- dfits
+option hat not allowed
+rc=198
+-- covratio
+option hat not allowed
+rc=198
+-- welsch
+option hat not allowed
+rc=198
+-- pr(10,20)
+(1 missing value generated)
+rc=0
+59    0.6213    0.0364    0.9117
+-- e(10,20)
+(1 missing value generated)
+rc=0
+59   14.8847   11.4718   18.8320
+-- ystar(10,20)
+(1 missing value generated)
+rc=0
+59   14.8212   10.1928   19.9574
+
+. 
+. display "=== plots"
+=== plots
+
+. quietly regress y x1 x2 i.g
+
+. foreach c in "avplot x1" "avplot e" "avplot 2.g" {
+  2.   tt `c'
+  3.   return list
+  4. }
+rc=0
+
+scalars:
+                 r(se) =  .1317257354795017
+               r(coef) =  1.834871944055116
+rc=0
+
+scalars:
+                 r(se) =  .0291240514303672
+               r(coef) =  1.006364108097123
+rc=0
+
+scalars:
+                 r(se) =  .8121294051400305
+               r(coef) =  1.49789580495833
+
+. foreach c in "avplot i.g" "avplot nosuch" "avplot x1 x2" "avplot" "avplots" "cprplot x1" "cprplot x1, lowess" "cprplot x1, mspline msopts(bands(5))" "cprplot e" "cprplot 2.g" "cprplot x1 x2" "cprplot" "cprplot nosuch" "acprplot x1" "acprplot x1, lowess 
+> lsopts(bwidth(.5))" "acprplot e" "lvr2plot" "lvr2plot x1" "rvfplot" "rvpplot x1" "rvpplot e" {
+  2.   display "-- `c'"
+  3.   tt `c'
+  4. }
+-- avplot i.g
+too many variables specified
+rc=103
+-- avplot nosuch
+nosuch has missing values
+you must reestimate including nosuch
+rc=398
+-- avplot x1 x2
+too many variables specified
+rc=103
+-- avplot
+varlist required
+rc=100
+-- avplots
+rc=0
+-- cprplot x1
+rc=0
+-- cprplot x1, lowess
+rc=0
+-- cprplot x1, mspline msopts(bands(5))
+rc=0
+-- cprplot e
+e is not in the model
+rc=398
+-- cprplot 2.g
+factor variables and time-series operators not allowed
+rc=101
+-- cprplot x1 x2
+too many variables specified
+rc=103
+-- cprplot
+varlist required
+rc=100
+-- cprplot nosuch
+variable nosuch not found
+rc=111
+-- acprplot x1
+rc=0
+-- acprplot x1, lowess lsopts(bwidth(.5))
+rc=0
+-- acprplot e
+e is not in the model
+rc=398
+-- lvr2plot
+rc=0
+-- lvr2plot x1
+varlist not allowed
+rc=101
+-- rvfplot
+rc=0
+-- rvpplot x1
+rc=0
+-- rvpplot e
+e is not in the model
+rc=398
+
+. quietly regress y x1 x2, noconstant
+
+. foreach c in "avplot x1" "avplots" "cprplot x1" "acprplot x1" "lvr2plot" "rvfplot" "rvpplot x1" {
+  2.   tt `c'
+  3. }
+not appropriate after regress, nocons
+rc=301
+not appropriate after regress, nocons
+rc=301
+not appropriate after regress, nocons
+rc=301
+not appropriate after regress, nocons
+rc=301
+not appropriate after regress, nocons
+rc=301
+not appropriate after regress, nocons
+rc=301
+not appropriate after regress, nocons
+rc=301
+
+. quietly regress y x1 x2 [fw=w]
+
+. tt avplot x1
+rc=0
+
+. return list
+
+scalars:
+                 r(se) =  .0944669721127716
+               r(coef) =  1.803313751828693
+
+. tt avplot e
+rc=0
+
+. return list
+
+scalars:
+                 r(se) =  .0525124132037293
+               r(coef) =  .9994970523644818
+
+. quietly regress y x1 x2, vce(robust)
+
+. tt avplot x1
+rc=0
+
+. return list
+
+scalars:
+                 r(se) =  .1803609076877065
+               r(coef) =  1.808610942831142
+
+. tt avplot e
+rc=0
+
+. return list
+
+scalars:
+                 r(se) =  .0860729407183853
+               r(coef) =  1.042870942627925
+
+. tt lvr2plot
+leverage plot not available after robust estimation
+rc=198
+
+. quietly regress y x1 x2, vce(hc3)
+
+. tt lvr2plot
+option hat not allowed
+rc=198
+
+. quietly logit f x1 x2
+
+. foreach c in "dfbeta" "avplot x1" "avplots" "cprplot x1" "acprplot x1" "lvr2plot" "rvfplot" "rvpplot x1" "predict q, dfbeta(x1)" {
+  2.   tt `c'
+  3. }
+last estimates not found
+rc=301
+last estimates not found
+rc=301
+last estimates not found
+rc=301
+last estimates not found
+rc=301
+last estimates not found
+rc=301
+last estimates not found
+rc=301
+last estimates not found
+rc=301
+last estimates not found
+rc=301
+option dfbeta() not allowed
+rc=198
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2017_regress_influence_plots.log
+  log type:  text
+ closed on:  23 Dec 2026, 23:19:31
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

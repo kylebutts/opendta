@@ -69,7 +69,7 @@ def svy_model(s: "Session", cmd: str, args: str, svyopts: str) -> None:
                  weights=("pweight",))
     out = s.output
     dd = DesignData(s, d, np.ones(ds.nobs, bool), vce=so.get("vce"), mse=so.get("mse"),
-                    hadamard=so.get("hadamard"))
+                    hadamard=so.get("hadamard"), fay=so.get("fay"))
     subpop = subpop_mask(s, str(so["subpop"])) if so.get("subpop") else None
     inside_all = smp.mask & dd.mask & (subpop if subpop is not None else True)
     full = dd.mask
@@ -187,6 +187,8 @@ def svy_model(s: "Session", cmd: str, args: str, svyopts: str) -> None:
         scalars += [("N_sub", float(inside.sum())), ("N_subpop", float(w.sum()))]
     if "r2" in extra:
         scalars.append(("r2", extra["r2"]))
+    if n_rep:
+        scalars.append(("N_reps", float(n_rep)))
     macros = [("prefix", "svy"), ("cmdname", cmd), ("cmd", cmd if cmd != "logistic" else "logistic"),
               ("cmdline", f"svy: {cmd} {args.strip()}"), ("vce", dd.vce), ("vcetype", dd.vcetype),
               ("depvar", smp.depname), ("properties", "b V"), ("title", f"Survey: {_TITLES[cmd]}")]
@@ -472,7 +474,7 @@ def svy_generic(s: "Session", cmd: str, args: str, svyopts: str) -> None:
     if "vce(" in p.options.replace(" ", ""):
         raise StataError(198, "option vce() not allowed")   # VERIFY
     dd = DesignData(s, d, np.ones(ds.nobs, bool), vce=so.get("vce"), mse=so.get("mse"),
-                    hadamard=so.get("hadamard"))
+                    hadamard=so.get("hadamard"), fay=so.get("fay"))
     subpop = subpop_mask(s, str(so["subpop"])) if so.get("subpop") else None
     full = dd.mask
     if cmd == "clogit":

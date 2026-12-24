@@ -1,0 +1,874 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2016_regress_serial_tests.log
+  log type:  text
+ opened on:  23 Dec 2026, 23:17:10
+
+. * Phase 47: estat archlm, bgodfrey and durbinalt ([R] regress postestimation time series).
+. * Data generated here.
+. version 14
+
+. clear
+
+. set seed 2015
+
+. set obs 60
+number of observations (_N) was 0, now 60
+
+. gen id = _n
+
+. gen t = _n
+
+. gen x1 = round(10 * runiform(), .1)
+
+. gen x2 = round(5 * runiform() + .3 * x1, .1)
+
+. gen g = 1 + mod(_n * 7, 3)
+
+. gen f = mod(int(_n / 2), 2)
+
+. gen e = round((1 + .3 * x1) * invnormal(runiform()), .01)
+
+. gen y = 10 + 2 * x1 - x2 + 1.5 * (g == 2) - 2 * (g == 3) + f + e
+
+. label variable x1 "First predictor"
+
+. label variable y "Outcome"
+
+. gen lo = 15 if mod(_n, 5) != 0
+(12 missing values generated)
+
+. gen hi = 25 if mod(_n, 7) != 0
+(8 missing values generated)
+
+. gen w = 1 + mod(_n, 4)
+
+. replace y = . in 58
+(1 real change made, 1 to missing)
+
+. replace x2 = . in 59
+(1 real change made, 1 to missing)
+
+. capture program drop tt
+
+. program tt
+  1.   capture noisily `0'
+  2.   display "rc=" _rc
+  3. end
+
+. 
+. gen u = e in 1
+(59 missing values generated)
+
+. quietly replace u = .6 * u[_n-1] + e in 2/l
+
+. gen z = 5 + x1 + u
+
+. quietly regress z x1
+
+. tt estat archlm
+time variable not set, use tsset varname ...
+rc=111
+
+. tt estat bgodfrey
+time variable not set, use tsset varname ...
+rc=111
+
+. tt estat durbinalt
+time variable not set, use tsset varname ...
+rc=111
+
+. quietly tsset t
+
+. regress z x1
+
+      Source |       SS           df       MS      Number of obs   =        60
+-------------+----------------------------------   F(1, 58)        =     49.57
+       Model |  317.622741         1  317.622741   Prob > F        =    0.0000
+    Residual |  371.623575        58  6.40730302   R-squared       =    0.4608
+-------------+----------------------------------   Adj R-squared   =    0.4515
+       Total |  689.246316        59  11.6821409   Root MSE        =    2.5313
+
+------------------------------------------------------------------------------
+           z |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+          x1 |   .8044523   .1142568     7.04   0.000     .5757424    1.033162
+       _cons |   4.768873   .6114679     7.80   0.000     3.544887    5.992859
+------------------------------------------------------------------------------
+
+. tt estat archlm
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.930               1                   0.0474
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1"
+
+matrices:
+                  r(p) :  1 x 1
+                 r(df) :  1 x 1
+               r(arch) :  1 x 1
+
+. tt estat archlm, lags(1 2 3)
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.930               1                   0.0474
+       2     |          4.104               2                   0.1285
+       3     |          4.082               3                   0.2527
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1 2 3"
+
+matrices:
+                  r(p) :  1 x 3
+                 r(df) :  1 x 3
+               r(arch) :  1 x 3
+
+. matrix list r(arch)
+
+r(arch)[1,3]
+         lags:      lags:      lags:
+            1          2          3
+r1  3.9295874  4.1037285  4.0823609
+
+. matrix list r(df)
+
+r(df)[1,3]
+     lags:  lags:  lags:
+        1      2      3
+r1      1      2      3
+
+. matrix list r(p)
+
+r(p)[1,3]
+         lags:      lags:      lags:
+            1          2          3
+r1  .04744358  .12849514  .25270688
+
+. tt estat archlm, lags(1/12)
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.930               1                   0.0474
+       2     |          4.104               2                   0.1285
+       3     |          4.082               3                   0.2527
+       4     |          4.909               4                   0.2967
+       5     |          4.830               5                   0.4370
+       6     |          4.854               6                   0.5627
+       7     |          4.963               7                   0.6645
+       8     |          4.918               8                   0.7663
+       9     |          6.451               9                   0.6941
+      10     |          7.363              10                   0.6907
+      11     |          7.363              11                   0.7690
+      12     |          8.315              12                   0.7601
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. tt estat bgodfrey
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.544               1                   0.0105
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1"
+
+matrices:
+                  r(p) :  1 x 1
+                 r(df) :  1 x 1
+               r(chi2) :  1 x 1
+
+. matrix list r(chi2)
+
+symmetric r(chi2)[1,1]
+         lags:
+            1
+r1  6.5437529
+
+. tt estat bgodfrey, lags(1/3) small
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        6.544           (  1,   57 )              0.0132
+       2     |        3.688           (  2,   56 )              0.0313
+       3     |        3.432           (  3,   55 )              0.0231
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1 2 3"
+
+matrices:
+                  r(p) :  1 x 3
+                 r(df) :  1 x 3
+                  r(F) :  1 x 3
+               r(df_r) :  1 x 3
+
+. matrix list r(F)
+
+r(F)[1,3]
+         lags:      lags:      lags:
+            1          2          3
+r1  6.5437529  3.6884229  3.4315457
+
+. matrix list r(df_r)
+
+r(df_r)[1,3]
+     lags:  lags:  lags:
+        1      2      3
+r1     57     56     55
+
+. tt estat bgodfrey, lags(2) nomiss0
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       2     |          6.721               2                   0.0347
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "2"
+
+matrices:
+                  r(p) :  1 x 1
+                 r(df) :  1 x 1
+               r(chi2) :  1 x 1
+
+. tt estat bgodfrey, lags(1/2) nomiss0 small
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        6.669           (  1,   56 )              0.0125
+       2     |        3.361           (  2,   54 )              0.0421
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat durbinalt
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.978               1                   0.0083
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1"
+
+matrices:
+                  r(p) :  1 x 1
+                 r(df) :  1 x 1
+               r(chi2) :  1 x 1
+
+. matrix list r(chi2)
+
+symmetric r(chi2)[1,1]
+         lags:
+            1
+r1  6.9775552
+
+. tt estat durbinalt, lags(1/3) small
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        6.978           (  1,   57 )              0.0106
+       2     |        3.925           (  2,   56 )              0.0254
+       3     |        3.797           (  3,   55 )              0.0151
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1 2 3"
+
+matrices:
+                  r(p) :  1 x 3
+                 r(df) :  1 x 3
+                  r(F) :  1 x 3
+               r(df_r) :  1 x 3
+
+. tt estat durbinalt, lags(1/2) robust
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        3.779           (  1,   57 )              0.0568
+       2     |        2.591           (  2,   56 )              0.0839
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1 2"
+
+matrices:
+                  r(p) :  1 x 2
+                 r(df) :  1 x 2
+                  r(F) :  1 x 2
+               r(df_r) :  1 x 2
+
+. tt estat durbinalt, lags(1/2) robust small
+-small- cannot be specified with -robust-.
+rc=198
+
+. tt estat durbinalt, lags(1/2) nomiss0
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          7.123               1                   0.0076
+       2     |          7.078               2                   0.0290
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat durbinalt, lags(1/2) nomiss0 robust
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        3.757           (  1,   56 )              0.0576
+       2     |        2.366           (  2,   54 )              0.1036
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat bgodfrey, lags(0)
+lags() invalid -- invalid numlist has elements outside of allowed range
+rc=125
+
+. tt estat bgodfrey, lags(1.5)
+lags() invalid -- invalid numlist has noninteger elements
+rc=126
+
+. tt estat bgodfrey, lags(3 1)
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.544               1                   0.0105
+       3     |         10.295               3                   0.0162
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat bgodfrey, lags(80)
+lags(80) is too large for the number of observations in the sample
+rc=198
+
+. tt estat archlm, lags(80)
+lags(80) is too large for the number of observations in the sample
+rc=198
+
+. tt estat bgodfrey, foo
+option foo not allowed
+rc=198
+
+. tt estat bgodfrey x1
+varlist not allowed
+rc=101
+
+. tt estat bgodfrey, robust
+option robust not allowed
+rc=198
+
+. tt estat archlm, small
+option small not allowed
+rc=198
+
+. 
+. display "=== other models"
+=== other models
+
+. quietly regress z x1 L.z i.g
+
+. tt estat bgodfrey, lags(1/2)
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          4.759               1                   0.0291
+       2     |          6.544               2                   0.0379
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat durbinalt, lags(1/2) small
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        4.650           (  1,   53 )              0.0356
+       2     |        3.244           (  2,   52 )              0.0470
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat archlm, lags(1/2)
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.506               1                   0.0611
+       2     |          3.510               2                   0.1729
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. quietly regress z x1, noconstant
+
+. tt estat bgodfrey, lags(1/2) small
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        6.221           (  1,   58 )              0.0155
+       2     |        3.571           (  2,   57 )              0.0346
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  1
+                  r(N) =  60
+             r(N_gaps) =  0
+
+macros:
+               r(lags) : "1 2"
+
+matrices:
+                  r(p) :  1 x 2
+                 r(df) :  1 x 2
+                  r(F) :  1 x 2
+               r(df_r) :  1 x 2
+
+. tt estat durbinalt, lags(1/2) small
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          F                  df                 Prob > F
+-------------+-------------------------------------------------------------
+       1     |        6.710           (  1,   58 )              0.0121
+       2     |        3.851           (  2,   57 )              0.0270
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat archlm, lags(1/2)
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          0.049               1                   0.8254
+       2     |          0.281               2                   0.8688
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. foreach w in aw fw pw {
+  2.   display "---- `w'"
+  3.   quietly regress z x1 [`w'=w]
+  4.   tt estat bgodfrey
+  5.   tt estat durbinalt
+  6.   tt estat archlm
+  7. }
+---- aw
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.599               1                   0.0102
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          7.040               1                   0.0080
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.908               1                   0.0481
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+---- fw
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.599               1                   0.0102
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          7.040               1                   0.0080
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.908               1                   0.0481
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+---- pw
+This command does not work after  regress, robust
+rc=198
+you must specify force after regress, robust
+rc=198
+you must specify force after regress, vce(robust)
+rc=198
+
+. quietly regress z x1, vce(robust)
+
+. tt estat archlm
+you must specify force after regress, vce(robust)
+rc=198
+
+. tt estat archlm, force
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.930               1                   0.0474
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. tt estat bgodfrey
+This command does not work after  regress, robust
+rc=198
+
+. tt estat durbinalt
+you must specify force after regress, robust
+rc=198
+
+. tt estat durbinalt, force
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.978               1                   0.0083
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. quietly regress z x1, vce(cluster g)
+
+. tt estat archlm, force
+estat archlm does not work after regress, vce(cluster clustvar)
+rc=198
+
+. tt estat bgodfrey
+This command does not work after  regress, robust
+rc=198
+
+. tt estat durbinalt, force
+This command does not work after specifying the cluster() option
+rc=198
+
+. quietly regress z x1, vce(hc3)
+
+. tt estat archlm
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.930               1                   0.0474
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. tt estat bgodfrey
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.544               1                   0.0105
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat durbinalt
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.978               1                   0.0083
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. quietly newey z x1, lag(2)
+
+. tt estat durbinalt
+You must specify force for this command to work after newey
+rc=198
+
+. tt estat durbinalt, force
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          6.978               1                   0.0083
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat bgodfrey
+subcommand estat bgodfrey is unrecognized
+rc=321
+
+. tt estat archlm
+subcommand estat archlm is unrecognized
+rc=321
+
+. 
+. display "=== gaps and panels"
+=== gaps and panels
+
+. quietly regress z x1 if t != 20 & t != 40
+
+. tt estat bgodfrey, lags(1/2)
+
+Number of gaps in sample:  2
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          4.835               1                   0.0279
+       2     |          5.469               2                   0.0649
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. return list
+
+scalars:
+                  r(k) =  2
+                  r(N) =  58
+             r(N_gaps) =  2
+
+macros:
+               r(lags) : "1 2"
+
+matrices:
+                  r(p) :  1 x 2
+                 r(df) :  1 x 2
+               r(chi2) :  1 x 2
+
+. tt estat durbinalt, lags(1/2)
+
+Number of gaps in sample:  2
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          5.002               1                   0.0253
+       2     |          5.622               2                   0.0602
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat archlm, lags(1/2)
+
+Number of gaps in sample:  2
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          3.540               1                   0.0599
+       2     |          3.383               2                   0.1842
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. tt estat bgodfrey, lags(1/2) nomiss0
+
+Number of gaps in sample:  2
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          4.827               1                   0.0280
+       2     |          4.506               2                   0.1051
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. gen pan = 1 + (t > 30)
+
+. quietly tsset pan t
+
+. quietly regress z x1
+
+. tt estat bgodfrey
+sample may not include multiple panels
+rc=459
+
+. tt estat durbinalt
+sample may not include multiple panels
+rc=459
+
+. tt estat archlm
+sample may not include multiple panels
+rc=459
+
+. quietly regress z x1 if pan == 1
+
+. tt estat bgodfrey
+
+Breusch-Godfrey LM test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          2.729               1                   0.0986
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat durbinalt
+
+Durbin's alternative test for autocorrelation
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          2.702               1                   0.1002
+---------------------------------------------------------------------------
+                        H0: no serial correlation
+rc=0
+
+. tt estat archlm
+LM test for autoregressive conditional heteroskedasticity (ARCH)
+---------------------------------------------------------------------------
+    lags(p)  |          chi2               df                 Prob > chi2
+-------------+-------------------------------------------------------------
+       1     |          7.714               1                   0.0055
+---------------------------------------------------------------------------
+         H0: no ARCH effects      vs.  H1: ARCH(p) disturbance
+rc=0
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2016_regress_serial_tests.log
+  log type:  text
+ closed on:  23 Dec 2026, 23:17:10
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

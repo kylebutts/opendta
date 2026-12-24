@@ -445,6 +445,25 @@ Um bloco por área de [Faltam para a 1.0](#faltam-para-a-10): o tamanho é o nú
 
 - [x] `cls` limpa a janela Results na interface gráfica (também Ctrl+L, Edit > Clear Results) e o terminal no console; os arquivos de log abertos mantêm o texto (`commands/uicmd.py`, `core/output.py`, `cli.py`, `gui/main_window.py`, `gui/panes.py` e `gui/window_layout.py`), com página de ajuda e testes. Ainda `VERIFY` (caso `2011`, à espera do log do Stata): que o log registra só o comando e que argumentos dão `r(198)`
 
+## Fase 45: BRR com matrizes de Hadamard de qualquer ordem ✅
+
+- [x] `svy brr` com matrizes em `hadamard()` de ordens que não são potências de 2 (12, 20, 24...), com as verificações do Stata: matriz quadrada, H'H = nI, pelo menos tantas colunas quantos estratos, 2 UPAs por estrato. Sugestão de @skolenik na [#137](https://github.com/yaskepalhares/opendta/issues/137)
+- Conferido com o log do Stata 14: caso `2013` (ordens 12 e 20). Encontrado e corrigido no caminho: `fay()` no prefixo `svy` era ignorado sem aviso, o que dava os erros padrão do BRR sem o ajuste de Fay; o `e()` de `svy: mean`, `proportion`, `total` e `ratio` com replicação tem `e(N_reps)`, `e(b_brr)` e os demais resultados, na ordem do Stata
+
+## Fase 46: `swilk` com empates e poucas observações, `mi` com variáveis categóricas ✅
+
+- [x] `swilk` igual ao Stata em todos os dígitos com empates (a soma de quadrados dos escores é tomada em torno da média), com 3 a 11 observações (`r(V)` é relativo à mediana de 1 - W sob normalidade; a distribuição exata para n = 3), com 2 observações e com variável constante
+- [x] `mi impute` com `logit`, `ologit` e `mlogit`: a variável termina como `byte` e entra nos outros modelos condicionais do `chained` e do `monotone` como variável de fator (`i.b`), na ordem de imputação; antes, os preditores de `ologit` e `mlogit` entravam de forma linear
+- [x] `mi estimate` com o `e()` do Stata: `e(b_mi)`, `e(V_mi)`, `e(rvi_mi)`, `e(pise_mi)`, `e(re_mi)`, os graus de liberdade e os resultados do comando que não variam entre as imputações; `e(b)` e `e(V)` só com `post`; variáveis de fator e pontos de corte na tabela como no próprio comando
+- Conferido com os logs do Stata 14: casos `2009`, `2010` e `2014`. Encontrado e corrigido no caminho: `test` depois de `mi estimate: regress` parava com um erro interno (desde a 0.14.2); `r(mean)` na sintaxe antiga do `cii` para proporções
+
+## Fase 47: pós-estimação após `regress` ✅
+
+- [x] `estat` após `regress` e `anova`: `szroeter`, `imtest` (com `white`), `esize` (eta e ômega ao quadrado, com intervalos da F não central) e, após `regress`, `archlm`, `bgodfrey` e `durbinalt`; `hettest` com `mtest()` e `fstat`; `vif` com variáveis de fator, na ordem do modelo, e a linha `intercept` do `uncentered`
+- [x] `predict` após `regress`: `dfbeta()`, `dfits`, `covratio`, `welsch`, `pr(a,b)`, `e(a,b)` e `ystar(a,b)`; as novas variáveis têm os rótulos do Stata; as estatísticas que o Stata recusa após erros-padrão robustos ou com pesos param com a mensagem dele
+- [x] O comando `dfbeta` e os gráficos `avplot`, `avplots`, `cprplot`, `acprplot` e `lvr2plot`
+- Conferido com os logs do Stata 14: casos `2015`, `2016` e `2017`, e os pontos de 27 gráficos. Código em `core/regdiag.py` e `estimation/regpost.py`. Encontrado e corrigido no caminho: `estat hettest, mtest` era ignorado sem mensagem; `estat hettest` e `estat ovtest` ignoravam os pesos da regressão; a linha de `c.x#i.g` na tabela da regressão é `g#c.x`; `predict, cooksd` cobre as observações fora da amostra da estimação. Ainda `VERIFY`: os últimos dígitos do `r()` no `estat imtest`, a spline do `mspline` e a ordem dos empates no `estat vif`
+
 ## Distribuição e documentação
 
 - [x] Licença MIT e avisos de licença dos componentes de terceiros
@@ -469,7 +488,7 @@ Comandos e opções do Stata 14 que o OpenDTA ainda não tem, por área. Todos s
 
 - **Manipulação de dados**: `icd9p` com a lista de procedimentos da ICD-9-CM.
 - **Modelos**: `ivprobit` e `ivtobit` por máxima verossimilhança com mais de um regressor endógeno; `asmprobit` e `asroprobit` com `altwise`, alternativas não balanceadas e outras estruturas de covariância; `exlogistic` com `terms()` e `saving()`, e `expoisson` com `saving()`; derivadas analíticas dos programas de `nl`, `nlsur` e `gmm`; `frontier` com `cm()` e `constraints()` juntos; `teffects` com outros modelos de desfecho e `predict`; `stteffects wra`.
-- **Pós-estimação após `regress`** ([R] regress postestimation): `estat archlm`, `bgodfrey`, `durbinalt`, `szroeter`, `imtest`, `vif` e `esize`; o comando `dfbeta`; `acprplot`, `avplot`, `avplots`, `cprplot` e `lvr2plot`; `predict` com `dfbeta()`, `dfits`, `covratio`, `welsch`, `pr(a,b)`, `e(a,b)` e `ystar(a,b)`.
+- **Pós-estimação após `regress`**: os testes de quebra estrutural `estat sbknown` e `estat sbsingle` ([R] regress postestimation time series).
 - **Dados em painel**: `xtunitroot` com `llc` e `ips` (precisam dos momentos tabelados dos artigos originais), `trend` no `ht`, `lags()` no `breitung` e as escolhas automáticas de defasagens do `kernel()`; `xtregar` com `lbi`; `xtabond` com `diffvars()`.
 - **Séries temporais**: `vec` com `bconstraints()`, `aconstraints()` e `sindicators()`, e os valores críticos de Osterwald-Lenum para as tendências diferentes de `constant` e `rconstant`; `svar` com `lrconstraints()`; `fcast compute` com `bs` e `bsp`, depois de modelos com variáveis exógenas e com defasagens não consecutivas; `arfima` com `mpl` e `smemory`; `ucm` com `constraints()`; `sspace` com `covstate()` e `covobserved()` diferentes de `diagonal`, restrições nas variâncias e estados com defasagens acima de um; `dfactor` com mais de um fator e autorregressões nos erros; `mgarch vcc`, `distribution(t)`, `het()`, `constraints()` e `vce(robust)`; `predict` com os estados, os componentes e `smethod()` e `estat` depois de `ucm`, `sspace` e `dfactor`; `predict` e `estat` depois de `mgarch`.
 - **Estatística multivariada**: `discrim` com `ties()`, `priors(matname)` e pesos, `estat correlations`, `estat grsummarize` e `estat manova`; `ca` e `mca` com pontos suplementares, `method(indicator)` e os outros subcomandos de `estat`; `mds` com `method(nonmetric)`, `loss()`, `transform()` e `addconstant`; `mdslong` com `s2d()`.
@@ -482,7 +501,7 @@ Ficam de fora da 1.0 de propósito, como limitações conhecidas: `import haver`
 
 ## Depois da 1.0
 
-O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem de prioridade. São melhorias em relação ao Stata para inquéritos populacionais de saúde e epidemiologia, mais as versões seguintes do Stata. A maioria não tem equivalente no Stata 14; por isso a referência é a literatura ou o R (`survey`), e não um log do Stata, e cada item diz como será validado. A estatística fica em `core/`, separada da sintaxe (veja [docs/next-steps.pt-BR.md](docs/next-steps.pt-BR.md)).
+O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem de prioridade. São melhorias em relação ao Stata para inquéritos populacionais de saúde e epidemiologia, mais alguns recursos das versões seguintes do Stata. A maioria não tem equivalente no Stata 14; por isso a referência é a literatura ou o R (`survey`), e não um log do Stata, e cada item diz como será validado. A estatística fica em `core/`, separada da sintaxe (veja [docs/next-steps.pt-BR.md](docs/next-steps.pt-BR.md)).
 
 **P0: amostras complexas e epidemiologia**
 
@@ -498,7 +517,14 @@ O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem 
 7. Importador dos dicionários de inquéritos do IBGE (PNS, POF, PNAD) e do layout do Vigitel: gera o `infile` e os rótulos de valores.
 8. Tamanho de amostra para inquéritos: efeito de desenho, não resposta, alocação ótima por estrato, conglomerados (ICC).
 9. Índices de desigualdade em saúde (índice de inclinação e índice relativo de desigualdade, índice de concentração) com `svy:`.
-10. Não resposta: ponderação pelo inverso da probabilidade de resposta, e `mi` compatível com `svyset`.
+10. Não resposta: ponderação pelo inverso da probabilidade de resposta, e `mi` compatível com `svyset`. Desenho proposto para o `mi` na [#136](https://github.com/yaskepalhares/opendta/issues/136) por @skolenik, a partir de Shao e Sitter (1996):
+    - **Uma imputação por réplica.** Os pesos de réplica guardados pelo `svyset` definem as imputações: a imputação *m* é calculada com o peso de réplica *m*; assim, M é igual ao número de réplicas e `mi impute, add()` é recusado.
+    - **Métodos.** Só bootstrap e BRR básico. Jackknife, SDR, bootstrap de médias (`bsn()`) e BRR de Fay param com erro, porque o método não vale para eles.
+    - **Dados.** Só o estilo `flong`, já que cada imputação precisa do seu próprio peso em todas as observações. O `mi update` precisa aceitar um peso que muda entre as imputações.
+    - **Estimação.** `mi estimate: svy:` ajusta cada imputação com o seu peso de réplica, nunca com o peso principal. A estimativa pontual é a média das réplicas.
+    - **Variância.** A variância entre réplicas é o padrão, como no artigo; as regras de Rubin são uma opção. A variância entre réplicas já inclui a variância amostral; por isso, somar a variância dentro das imputações pode contá-la duas vezes, e uma simulação decide como documentar isso.
+    - **Graus de liberdade.** Os do desenho, ou o menor entre os do desenho e os de Rubin quando se usam as regras de Rubin.
+    - **Validação.** Cobertura em simulações com população conhecida, e os mesmos passos programados no R com o `survey`, já que o Stata 14 não tem equivalente.
 11. Escalas e índices com pesos: alfa de Cronbach e ômega, análise fatorial e TRI ponderadas (depois dos blocos 8 e 11), e escores de segurança alimentar e de dieta (EBIA, NOVA, adequação da dieta).
 12. Padronização direta e indireta com o desenho amostral, e tendências entre inquéritos (*joinpoint*/APC), com testes de diferença entre domínios e correção para comparações múltiplas.
 
@@ -512,7 +538,7 @@ O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem 
 **P3: mais adiante**
 
 17. Estimação para pequenas áreas (modelos de área de Fay-Herriot).
-18. Os comandos e as mudanças de cada versão seguinte do Stata, uma de cada vez, até o Stata 19.
+18. Comandos e mudanças selecionados das versões seguintes do Stata, até o Stata 19. A cobertura é mais limitada que a do Stata 14, a única versão disponível ao projeto para testes: esses recursos seguem os manuais públicos e são conferidos com a literatura ou o R quando possível, e não com um log do Stata.
 19. Uma versão que roda no navegador (veja Longo prazo).
 
 ## Longo prazo
@@ -520,7 +546,7 @@ O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem 
 Para registro, a ordem depois da 1.0:
 
 1. Terminar todos os comandos da versão-alvo (os blocos de [docs/next-steps.pt-BR.md](docs/next-steps.pt-BR.md)) e lançar a 1.0. Nada de [Depois da 1.0](#depois-da-10) vem antes.
-2. As prioridades de [Depois da 1.0](#depois-da-10) e, em seguida, os comandos e as mudanças de cada versão seguinte do Stata, uma versão de cada vez, até o Stata 19.
+2. As prioridades de [Depois da 1.0](#depois-da-10) e, em seguida, comandos e mudanças selecionados das versões seguintes do Stata, com cobertura mais limitada (item 18).
 3. Uma versão que roda no navegador, sem instalar nada: o núcleo estatístico (Python, NumPy e SciPy) roda em WebAssembly pelo Pyodide. Ela aproveita a separação entre o núcleo estatístico e a camada Stata que os comandos novos já seguem.
 
 Fora do escopo: ler os arquivos `.gph` gravados pelo Stata, cujo formato não tem especificação pública ([política de desenvolvimento](docs/clean-room-policy.pt-BR.md)); o OpenDTA grava gráficos no seu próprio formato `.gph`.

@@ -882,19 +882,20 @@ def robvar(x: np.ndarray, g: np.ndarray) -> dict:
 def shapiro_wilk(x: np.ndarray, ties: bool = True) -> float:
     """W, the squared correlation of the data with the AS R94 coefficients. With ties, the normal
     scores come from the average ranks of the tied values; scores and coefficients are rounded to
-    float, which reproduces every digit of r(W) in compat 0801. VERIFY: samples below 12 and
-    ties=False (compat 2009)."""
+    float and the sum of squares of the scores is taken about their mean, which reproduces every
+    digit of r(W) in compat 0801, 2009 and 2014. Not a number when the ties leave no weight for
+    the interior coefficients (1, 2, 2, 4)."""
     def single(a: np.ndarray) -> np.ndarray:
         return a.astype(np.float32).astype(float)
 
     xs = np.sort(np.asarray(x, dtype=float))
     n = len(xs)
     d = xs - xs.mean()
-    if not d.any():
-        return 1.0
+    if n == 3:
+        return float((xs[2] - xs[0]) ** 2 / 2 / (d @ d))
     i = st.rankdata(xs) if ties else np.arange(1, n + 1)
     m = single(st.norm.ppf((i - 0.375) / (n + 0.25)))
-    ssm, r = m @ m, 1 / math.sqrt(n)
+    ssm, r = ((m - m.mean()) ** 2).sum(), 1 / math.sqrt(n)
     tail = [np.polyval([-2.706056, 4.434685, -2.071190, -0.147981, 0.221157, 0], r)]
     if n > 5:
         tail.append(np.polyval([-3.582633, 5.682633, -1.752461, -0.293762, 0.042981, 0], r))
@@ -902,14 +903,40 @@ def shapiro_wilk(x: np.ndarray, ties: bool = True) -> float:
     top = m[::-1][:k]
     ends = np.array(tail) + top / math.sqrt(ssm)
     den = ssm - 2 * top @ top
-    scale = (1 - 2 * ends @ ends) / den if abs(den) > 1e-9 else 0.0
-    if scale < 0:   # few observations and ties in one tail. VERIFY: compat 2009
-        return shapiro_wilk(x, ties=False)
+    scale = (1 - 2 * ends @ ends) / den if abs(den) > 1e-9 else -1.0
+    if scale < 0:
+        return math.nan
     a = m * math.sqrt(scale)
     a[:k], a[n - k:] = -ends, ends[::-1]
     a = single(a)
     a -= a.mean()
     return float((a @ d) ** 2 / ((a @ a) * (d @ d)))
+
+
+def shapiro_wilk_p(W: float, n: int) -> tuple[float, float, float]:
+    """V, z and Prob>z of W (Royston 1992). V is (1 - W) over the median of 1 - W under normality;
+    with 3 observations the distribution is exact, with the constant of AS R94 and the
+    arcsine of Abramowitz and Stegun 4.4.45 (compat 2009 and 2014, every digit)."""
+    if n == 3:
+        root, x = 1.047198, math.sqrt(W)
+        asin = math.pi / 2 - math.sqrt(1 - x) * (1.5707288 - .2121144 * x + .0742610 * x ** 2 - .0187293 * x ** 3)
+        p = 6 / math.pi * (asin - root)
+        z = float(st.norm.isf(p)) if 0 < p < 1 else math.nan
+        return (1 - W) / math.cos(math.pi / 12 + root) ** 2, z, p
+    ln = math.log(n)
+    y = math.log(1 - W) if W < 1 else -math.inf
+    if n >= 12:
+        mu = 0.0038915 * ln ** 3 - 0.083751 * ln ** 2 - 0.31082 * ln - 1.5861
+        sigma = math.exp(0.0030302 * ln ** 2 - 0.082676 * ln - 0.4803)
+        V = (1 - W) / math.exp(mu)
+    else:
+        gamma = 0.459 * n - 2.273
+        mu = 0.544 - 0.39978 * n + 0.025054 * n ** 2 - 0.0006714 * n ** 3
+        sigma = math.exp(1.3822 - 0.77857 * n + 0.062767 * n ** 2 - 0.0020322 * n ** 3)
+        V = (1 - W) / math.exp(gamma - math.exp(-mu))
+        y = -math.log(gamma - y) if gamma > y else math.nan
+    z = (y - mu) / sigma
+    return V, z, float(st.norm.sf(z))
 
 
 # ---------------------------------------------------------------------------

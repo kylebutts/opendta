@@ -473,9 +473,15 @@ def cmd_mixed(s: "Session", args: str, cmdname: str = "mixed") -> None:
     bf[pos] = b
     Vf[np.ix_(pos, pos)] = Vb
     th_names, th_eqs = [], []
-    for li, lv in enumerate(levels):
+    # Stata's names: lns<level>_<equation>_<effect>; equations of the same level share its number
+    li = eq = 0
+    for k, lv in enumerate(levels):
+        if k and lv.var == levels[k - 1].var:
+            eq += 1
+        else:
+            li, eq = li + 1, 1
         for lab_ in lv.labels():
-            th_eqs.append(f"{lab_.split('_')[0]}{li + 1}_{lab_.split('_', 1)[1]}")
+            th_eqs.append(f"{lab_.split('_')[0]}{li}_{eq}_{lab_.split('_', 1)[1]}")
             th_names.append("_cons")
     th_eqs.append("lnsig_e")
     th_names.append("_cons")

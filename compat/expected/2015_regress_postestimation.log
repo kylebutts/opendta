@@ -1,0 +1,1842 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2015_regress_postestimation.log
+  log type:  text
+ opened on:  23 Dec 2026, 23:20:12
+
+. * Phase 47: estat hettest, szroeter, imtest, esize and vif after regress and anova
+. * ([R] regress postestimation). Data generated here.
+. version 14
+
+. clear
+
+. set seed 2015
+
+. set obs 60
+number of observations (_N) was 0, now 60
+
+. gen id = _n
+
+. gen t = _n
+
+. gen x1 = round(10 * runiform(), .1)
+
+. gen x2 = round(5 * runiform() + .3 * x1, .1)
+
+. gen g = 1 + mod(_n * 7, 3)
+
+. gen f = mod(int(_n / 2), 2)
+
+. gen e = round((1 + .3 * x1) * invnormal(runiform()), .01)
+
+. gen y = 10 + 2 * x1 - x2 + 1.5 * (g == 2) - 2 * (g == 3) + f + e
+
+. label variable x1 "First predictor"
+
+. label variable y "Outcome"
+
+. gen lo = 15 if mod(_n, 5) != 0
+(12 missing values generated)
+
+. gen hi = 25 if mod(_n, 7) != 0
+(8 missing values generated)
+
+. gen w = 1 + mod(_n, 4)
+
+. replace y = . in 58
+(1 real change made, 1 to missing)
+
+. replace x2 = . in 59
+(1 real change made, 1 to missing)
+
+. capture program drop tt
+
+. program tt
+  1.   capture noisily `0'
+  2.   display "rc=" _rc
+  3. end
+
+. 
+. display "=== hettest"
+=== hettest
+
+. quietly regress y x1 x2 i.g if _n <= 57
+
+. estat hettest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(1)      =     8.77
+         Prob > chi2  =   0.0031
+
+. return list
+
+scalars:
+                  r(p) =  .0030601196722156
+                 r(df) =  1
+               r(chi2) =  8.771271991950982
+
+. estat hettest, iid
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(1)      =     5.81
+         Prob > chi2  =   0.0159
+
+. return list
+
+scalars:
+                  r(p) =  .0159249223557117
+                 r(df) =  1
+               r(chi2) =  5.811145001750353
+
+. estat hettest, fstat
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         F(1 , 55)    =     6.24
+         Prob > F     =   0.0155
+
+. return list
+
+scalars:
+                  r(p) =  .0154792719482428
+               r(df_r) =  55
+               r(df_m) =  1
+                  r(F) =  6.243800044115039
+
+. estat hettest x1 x2
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: x1 x2
+
+         chi2(2)      =    10.28
+         Prob > chi2  =   0.0059
+
+. estat hettest x1, rhs
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: x1 x2 1b.g 2.g 3.g
+
+         chi2(4)      =    13.50
+         Prob > chi2  =   0.0091
+
+. estat hettest, rhs
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: x1 x2 1b.g 2.g 3.g
+
+         chi2(4)      =    13.50
+         Prob > chi2  =   0.0091
+
+. return list
+
+scalars:
+                  r(p) =  .0090882754105939
+                 r(df) =  4
+               r(chi2) =  13.49647043193018
+
+. estat hettest, rhs fstat
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: x1 x2 1b.g 2.g 3.g
+
+         F(4 , 52)    =     2.42
+         Prob > F     =   0.0601
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      9.50    1   0.0021 #
+          x2 |      0.41    1   0.5211 #
+           g |
+          2  |      1.05    1   0.3057 #
+          3  |      0.92    1   0.3368 #
+-------------+-------------------------
+simultaneous |     13.50    4   0.0091
+---------------------------------------
+                  # unadjusted p-values
+
+. return list
+
+scalars:
+                  r(p) =  .0090882754105939
+                 r(df) =  4
+               r(chi2) =  13.49647043193018
+
+macros:
+           r(mtmethod) : "noadjust"
+
+matrices:
+              r(mtest) :  5 x 3
+
+. matrix list r(mtest)
+
+r(mtest)[5,3]
+           chi2         df          p
+  x1  9.4988627          1  .00205599
+  x2  .41171298          1  .52110134
+1b.g          0          0          .
+ 2.g  1.0490779          1  .30571955
+ 3.g  .92239168          1  .33684778
+
+. estat hettest, mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(1)      =     8.77
+         Prob > chi2  =   0.0031
+
+. estat hettest i.g, mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: i.g
+
+         chi2(2)      =     3.94
+         Prob > chi2  =   0.1394
+
+. estat hettest x1 x2, mtest(bonf)
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      9.50    1   0.0041 #
+          x2 |      0.41    1   1.0000 #
+-------------+-------------------------
+simultaneous |     10.28    2   0.0059
+---------------------------------------
+         # Bonferroni-adjusted p-values
+
+. return list
+
+scalars:
+                  r(p) =  .0058696856731575
+                 r(df) =  2
+               r(chi2) =  10.27590838917986
+
+macros:
+           r(mtmethod) : "bonferroni"
+
+matrices:
+              r(mtest) :  2 x 4
+
+. matrix list r(mtest)
+
+r(mtest)[2,4]
+         chi2         df          p    adjustp
+x1  9.4988627          1  .00205599  .00411199
+x2  .41171298          1  .52110134          1
+
+. estat hettest, rhs mtest(holm)
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      9.50    1   0.0082 #
+          x2 |      0.41    1   0.5211 #
+           g |
+          2  |      1.05    1   0.9172 #
+          3  |      0.92    1   0.6737 #
+-------------+-------------------------
+simultaneous |     13.50    4   0.0091
+---------------------------------------
+               # Holm-adjusted p-values
+
+. matrix list r(mtest)
+
+r(mtest)[5,4]
+           chi2         df          p         c1
+  x1  9.4988627          1  .00205599  .00822397
+  x2  .41171298          1  .52110134  .52110134
+1b.g          0          0          .          .
+ 2.g  1.0490779          1  .30571955  .91715865
+ 3.g  .92239168          1  .33684778  .67369556
+
+. estat hettest, rhs mtest(sidak)
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      9.50    1   0.0082 #
+          x2 |      0.41    1   0.9474 #
+           g |
+          2  |      1.05    1   0.7677 #
+          3  |      0.92    1   0.8066 #
+-------------+-------------------------
+simultaneous |     13.50    4   0.0091
+---------------------------------------
+              # Sidak-adjusted p-values
+
+. matrix list r(mtest)
+
+r(mtest)[5,4]
+           chi2         df          p         c1
+  x1  9.4988627          1  .00205599  .00819864
+  x2  .41171298          1  .52110134  .94740136
+1b.g          0          0          .          .
+ 2.g  1.0490779          1  .30571955  .76765157
+ 3.g  .92239168          1  .33684778  .80660158
+
+. tt estat hettest, rhs mtest(foo)
+invalid mtest(): foo
+rc=198
+
+. tt estat hettest, rhs mtest iid
+iid may not be specified with mtest or mtest2()
+rc=498
+
+. tt estat hettest, rhs mtest fstat
+fstat may not be specified with mtest or mtest2()
+rc=498
+
+. tt estat hettest, normal iid
+normal cannot be specified with iid or fstat
+rc=498
+
+. 
+. display "=== szroeter"
+=== szroeter
+
+. estat szroeter x1
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in x1
+
+         chi2(1)      =     8.37
+         Prob > chi2  =   0.0038
+
+. return list
+
+scalars:
+                  r(p) =  .003822753736265
+                 r(df) =  1
+               r(chi2) =  8.366146468348022
+
+matrices:
+              r(mtest) :  1 x 3
+
+. matrix list r(mtest)
+
+r(mtest)[1,3]
+         chi2         df          p
+x1  8.3661465          1  .00382275
+
+. estat szroeter, rhs
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in variable
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      8.37    1   0.0038 #
+          x2 |      0.35    1   0.5568 #
+           g |
+          2  |      1.05    1   0.3057 #
+          3  |      0.92    1   0.3368 #
+---------------------------------------
+                  # unadjusted p-values
+
+. return list
+
+macros:
+           r(mtmethod) : "noadjust"
+
+matrices:
+              r(mtest) :  5 x 4
+
+. matrix list r(mtest)
+
+r(mtest)[5,4]
+           chi2         df          p         c1
+  x1  8.3661465          1  .00382275  .00382275
+  x2  .34529829          1   .5567868   .5567868
+1b.g          .          1          .          .
+ 2.g  1.0490778          1  .30571957  .30571957
+ 3.g  .92239183          1  .33684774  .33684774
+
+. estat szroeter x1 x2, mtest(holm)
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in variable
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      8.37    1   0.0076 #
+          x2 |      0.35    1   0.5568 #
+---------------------------------------
+               # Holm-adjusted p-values
+
+. return list
+
+macros:
+           r(mtmethod) : "holm"
+
+matrices:
+              r(mtest) :  2 x 4
+
+. estat szroeter x2 t, rhs mtest(bonf)
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in variable
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x2 |      0.35    1   1.0000 #
+           t |      0.02    1   1.0000 #
+          x1 |      8.37    1   0.0191 #
+           g |
+          2  |      1.05    1   1.0000 #
+          3  |      0.92    1   1.0000 #
+---------------------------------------
+         # Bonferroni-adjusted p-values
+
+. matrix list r(mtest)
+
+r(mtest)[6,4]
+           chi2         df          p         c1
+  x2  .34529829          1   .5567868          1
+   t  .01804289          1  .89314651          1
+  x1  8.3661465          1  .00382275  .01911377
+1b.g          .          1          .          .
+ 2.g  1.0490778          1  .30571957          1
+ 3.g  .92239183          1  .33684774          1
+
+. tt estat szroeter
+(no test to perform)
+rc=0
+
+. tt estat szroeter lo x1
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in variable
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          lo |         .    1        . #
+          x1 |      8.37    1   0.0038 #
+---------------------------------------
+                  # unadjusted p-values
+rc=0
+
+. tt estat hettest lo x1
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: lo x1
+
+         chi2(1)      =     6.11
+         Prob > chi2  =   0.0135
+rc=0
+
+. 
+. display "=== imtest"
+=== imtest
+
+. estat imtest
+
+Cameron & Trivedi's decomposition of IM-test
+
+---------------------------------------------------
+              Source |       chi2     df      p
+---------------------+-----------------------------
+  Heteroskedasticity |      13.22     11    0.2795
+            Skewness |       1.62      4    0.8044
+            Kurtosis |       2.09      1    0.1484
+---------------------+-----------------------------
+               Total |      16.93     16    0.3903
+---------------------------------------------------
+
+. display %9.4f r(chi2_h) %9.4f r(chi2_s) %9.4f r(chi2_k) %9.4f r(chi2_t) r(df_h) r(df_s) r(df_k) r(df_t)
+  13.2155   1.6242   2.0882  16.9278114116
+
+. estat imtest, white
+
+White's test for Ho: homoskedasticity
+         against Ha: unrestricted heteroskedasticity
+
+         chi2(11)     =     13.22
+         Prob > chi2  =    0.2795
+
+Cameron & Trivedi's decomposition of IM-test
+
+---------------------------------------------------
+              Source |       chi2     df      p
+---------------------+-----------------------------
+  Heteroskedasticity |      13.22     11    0.2795
+            Skewness |       1.62      4    0.8044
+            Kurtosis |       2.09      1    0.1484
+---------------------+-----------------------------
+               Total |      16.93     16    0.3903
+---------------------------------------------------
+
+. display %9.4f r(chi2) r(df) %9.4f r(p)
+  13.215511   0.2795
+
+. tt estat imtest x1
+varlist not allowed
+rc=101
+
+. 
+. display "=== esize"
+=== esize
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7996575         4     .6743717    .8457783
+                    |
+                 x1 |   .7843273         1     .6687771    .8427369
+                 x2 |   .3936895         1     .1879205    .5450838
+                  g |   .2883569         2     .0850148     .444391
+-------------------------------------------------------------------
+
+. return list
+
+scalars:
+              r(level) =  95
+
+matrices:
+              r(esize) :  4 x 9
+
+. matrix list r(esize)
+
+r(esize)[4,9]
+            eta2    lb_eta2    ub_eta2     omega2  lb_omega2  ub_omega2     df_num     df_den          F
+Model  .79965749  .67437174  .84577834  .78424653  .64932341  .83391514          4         52  51.888874
+   x1  .78432728  .66877709  .84273687  .78017973  .66240742  .83971258          1         52  189.10606
+   x2  .39368952  .18792047  .54508376   .3820297  .17230355  .53633538          1         52  33.764639
+ 1b.g  .28835685  .08501477  .44439098  .26098596  .04982303   .4230214          2         52  10.535165
+
+. estat esize, omega
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source | Omega-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7842465         4     .6493234    .8339151
+                    |
+                 x1 |   .7801797         1     .6624074    .8397126
+                 x2 |   .3820297         1     .1723036    .5363354
+                  g |    .260986         2      .049823    .4230214
+-------------------------------------------------------------------
+
+. estat esize, level(90)
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [90% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7996575         4     .6949718    .8371298
+                    |
+                 x1 |   .7843273         1     .6896057    .8339301
+                 x2 |   .3936895         1      .219308    .5219704
+                  g |   .2883569         2     .1106937    .4178112
+-------------------------------------------------------------------
+
+. tt estat esize, level(5)
+level() must be between 10 and 99.99 inclusive
+rc=198
+
+. tt estat esize x1
+varlist not allowed
+rc=101
+
+. 
+. display "=== factor variables and interactions"
+=== factor variables and interactions
+
+. regress y c.x1##i.g x2 f
+
+      Source |       SS           df       MS      Number of obs   =        58
+-------------+----------------------------------   F(7, 50)        =     31.42
+       Model |  1377.03483         7  196.719261   Prob > F        =    0.0000
+    Residual |  313.049596        50  6.26099193   R-squared       =    0.8148
+-------------+----------------------------------   Adj R-squared   =    0.7888
+       Total |  1690.08443        57   29.650604   Root MSE        =    2.5022
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+          x1 |   2.009172   .2467551     8.14   0.000      1.51355    2.504794
+             |
+           g |
+          2  |   2.496599    1.66164     1.50   0.139    -.8409035    5.834102
+          3  |  -1.104444   1.547816    -0.71   0.479    -4.213325    2.004436
+             |
+      g#c.x1 |
+          2  |  -.2134667   .3160066    -0.68   0.502    -.8481846    .4212512
+          3  |  -.2744965   .3009182    -0.91   0.366    -.8789086    .3299155
+             |
+          x2 |  -1.408179   .2319697    -6.07   0.000    -1.874104   -.9422537
+           f |   1.302748   .6889508     1.89   0.064    -.0810508    2.686546
+       _cons |   11.12085   1.343204     8.28   0.000     8.422949    13.81876
+------------------------------------------------------------------------------
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .8147728         7     .6779564    .8500687
+                    |
+                 x1 |    .793273         1     .6788368    .8500338
+                  g |   .0985105         2            .    .2479979
+             g#c.x1 |   .0168308         2            .    .1087983
+                 x2 |   .4243034         1     .2134749    .5721706
+                  f |   .0667386         1            .    .2241798
+-------------------------------------------------------------------
+
+. matrix list r(esize)
+
+r(esize)[6,9]
+                 eta2    lb_eta2    ub_eta2     omega2  lb_omega2  ub_omega2     df_num     df_den          F
+     Model  .81477281  .67795635  .85006871    .788841  .63287024  .82907833          7         50  31.419824
+        x1  .79327299  .67883677  .85003379  .78913845   .6724135  .84703447          1         50  191.86486
+      1b.g  .09851051          .  .24799788  .06245093          .  .21791779          2         50  2.7318817
+1b.g#co.x1  .01683079          .  .10879827          0          .   .0731502          2         50  .42797276
+        x2  .42430344  .21347489  .57217057   .4127895  .19774439  .56361398          1         50  36.851309
+         f  .06673865          .   .2241798  .04807342          .  .20866339          1         50  3.5755605
+
+. estat hettest, rhs mtest(bonf)
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |     10.65    1   0.0077 #
+           g |
+          2  |      1.64    1   1.0000 #
+          3  |      0.07    1   1.0000 #
+      g#c.x1 |
+          2  |      5.73    1   0.1170 #
+          3  |      3.15    1   0.5307 #
+          x2 |      0.39    1   1.0000 #
+           f |      0.00    1   1.0000 #
+-------------+-------------------------
+simultaneous |     15.32    7   0.0321
+---------------------------------------
+         # Bonferroni-adjusted p-values
+
+. estat szroeter, rhs mtest(holm)
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in variable
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      9.62    1   0.0134 #
+           g |
+          2  |      1.64    1   1.0000 #
+          3  |      0.07    1   1.0000 #
+      g#c.x1 |
+          2  |      3.03    1   0.4916 #
+          3  |      0.61    1   1.0000 #
+          x2 |      0.38    1   1.0000 #
+           f |      0.00    1   0.9896 #
+---------------------------------------
+               # Holm-adjusted p-values
+
+. estat imtest
+
+Cameron & Trivedi's decomposition of IM-test
+
+---------------------------------------------------
+              Source |       chi2     df      p
+---------------------+-----------------------------
+  Heteroskedasticity |      19.32     22    0.6256
+            Skewness |       4.63      7    0.7053
+            Kurtosis |       1.90      1    0.1676
+---------------------+-----------------------------
+               Total |      25.85     30    0.6828
+---------------------------------------------------
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      4.54    0.220328
+           g |
+          2  |      5.63    0.177492
+          3  |      4.89    0.204557
+      g#c.x1 |
+          2  |      7.28    0.137302
+          3  |      6.60    0.151535
+          x2 |      1.36    0.733040
+           f |      1.10    0.910784
+-------------+----------------------
+    Mean VIF |      4.49
+
+. return list
+
+scalars:
+              r(vif_7) =  1.097955107688904
+              r(vif_6) =  1.364181995391846
+              r(vif_5) =  6.599131107330322
+              r(vif_4) =  7.283214092254639
+              r(vif_3) =  4.888615608215332
+              r(vif_2) =  5.634054660797119
+              r(vif_1) =  4.53869104385376
+
+macros:
+             r(name_7) : "f"
+             r(name_6) : "x2"
+             r(name_5) : "3.g#c.x1"
+             r(name_4) : "2.g#c.x1"
+             r(name_3) : "3.g"
+             r(name_2) : "2.g"
+             r(name_1) : "x1"
+
+. estat vif, uncentered
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |     16.31    0.061299
+           g |
+          2  |      8.38    0.119348
+          3  |      7.27    0.137547
+      g#c.x1 |
+          2  |      9.65    0.103612
+          3  |      8.46    0.118255
+          x2 |      9.61    0.104055
+           f |      2.12    0.471095
+   intercept |     16.71    0.059832
+-------------+----------------------
+    Mean VIF |      9.81
+
+. quietly regress y i.g##i.f x2
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .2369901         6            .    .3469328
+                    |
+                  g |   .0771318         2            .    .2179744
+                  f |   .0306481         1            .    .1652347
+                g#f |   .1588931         2     .0085381    .3178218
+                 x2 |   .0004296         1            .    .0554524
+-------------------------------------------------------------------
+
+. estat esize, omega level(90)
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source | Omega-Squared     df     [90% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .1472242         6            0    .2367577
+                    |
+                  g |   .0409409         2            .    .1572555
+                  f |   .0116412         1            .    .1217954
+                g#f |   .1259085         2            0    .2606938
+                 x2 |          0         1            .     .012349
+-------------------------------------------------------------------
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+           g |
+          2  |      2.60    0.384655
+          3  |      2.56    0.390102
+         1.f |      2.95    0.338993
+         g#f |
+        2 1  |      3.15    0.317478
+        3 1  |      3.13    0.319911
+          x2 |      1.07    0.936388
+-------------+----------------------
+    Mean VIF |      2.58
+
+. quietly regress y c.x1##c.x2
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7368744         3     .5901232    .8000899
+                    |
+                 x1 |   .4303769         1     .2279832    .5727732
+                 x2 |   .0159029         1            .    .1302967
+          c.x1#c.x2 |   .0605174         1            .    .2091045
+-------------------------------------------------------------------
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      8.51    0.117476
+          x2 |      4.20    0.238245
+   c.x1#c.x2 |     15.40    0.064928
+-------------+----------------------
+    Mean VIF |      9.37
+
+. return list
+
+scalars:
+              r(vif_3) =  15.40171432495117
+              r(vif_2) =  4.197352409362793
+              r(vif_1) =  8.512351989746094
+
+macros:
+             r(name_3) : "c.x1#c.x2"
+             r(name_2) : "x2"
+             r(name_1) : "x1"
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      6.89    1   0.0087 #
+          x2 |      0.32    1   0.5741 #
+   c.x1#c.x2 |      2.90    1   0.0888 #
+-------------+-------------------------
+simultaneous |      9.23    3   0.0264
+---------------------------------------
+                  # unadjusted p-values
+
+. quietly regress y i.f
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+         1.f |      0.95    1   0.3289 #
+-------------+-------------------------
+simultaneous |      0.95    1   0.3289
+---------------------------------------
+                  # unadjusted p-values
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .0156072         1            .     .125751
+                    |
+                  f |   .0156072         1            .     .125751
+-------------------------------------------------------------------
+
+. matrix list r(esize)
+
+r(esize)[2,9]
+            eta2    lb_eta2    ub_eta2     omega2  lb_omega2  ub_omega2     df_num     df_den          F
+Model  .01560724          .    .125751          0          .  .11041329          1         57  .90371733
+ 0b.f  .01560724          .    .125751          0          .  .11041329          1         57  .90371733
+
+. 
+. display "=== value labels and long names"
+=== value labels and long names
+
+. label define gl 1 "Low" 2 "A rather long label" 3 "High"
+
+. label values g gl
+
+. gen group_long = g
+
+. label values group_long gl
+
+. gen longvariable_name1 = x1
+
+. gen verylongfactorname = f
+
+. quietly regress y x1 i.g#i.f
+
+. estat hettest, rhs mtest(bonf)
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      9.09    1   0.0154 #
+         g#f |
+      Low#1  |      1.11    1   1.0000 #
+A rather .. #|
+          0  |      2.99    1   0.5032 #
+A rather .. #|
+          1  |      0.15    1   1.0000 #
+     High#0  |      0.87    1   1.0000 #
+     High#1  |      1.12    1   1.0000 #
+-------------+-------------------------
+simultaneous |     13.61    6   0.0343
+---------------------------------------
+         # Bonferroni-adjusted p-values
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      1.07    0.938553
+         g#f |
+        1 1  |      1.69    0.593163
+        2 0  |      1.67    0.600464
+        2 1  |      1.62    0.619089
+        3 0  |      1.70    0.589585
+        3 1  |      1.66    0.601596
+-------------+----------------------
+    Mean VIF |      1.57
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7195335         6     .5381241    .7760624
+                    |
+                 x1 |    .640245         1     .4688068    .7365057
+                g#f |   .2423243         5     .0161107    .3646758
+-------------------------------------------------------------------
+
+. quietly regress y i.g x2
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+           g |
+A rather ..  |      0.49    1   0.4855 #
+       High  |      0.15    1   0.7015 #
+          x2 |      0.34    1   0.5590 #
+-------------+-------------------------
+simultaneous |      1.57    3   0.6655
+---------------------------------------
+                  # unadjusted p-values
+
+. quietly regress y c.longvariable_name1##i.group_long x2 i.verylongfactorname
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+longvariab~1 |      4.54    0.220328
+  group_long |
+          2  |      5.63    0.177492
+          3  |      4.89    0.204557
+  group_long#|
+          c. |
+longvariab~1 |
+          2  |      7.28    0.137302
+          3  |      6.60    0.151535
+          x2 |      1.36    0.733040
+1.verylong~e |      1.10    0.910784
+-------------+----------------------
+    Mean VIF |      4.49
+
+. estat esize
+
+Effect sizes for linear models
+
+----------------------------------------------------------------------------------
+                            Source |   Eta-Squared     df     [95% Conf. Interval]
+-----------------------------------+----------------------------------------------
+                             Model |   .8147728         7     .6779564    .8500687
+                                   |
+                longvariable_name1 |    .793273         1     .6788368    .8500338
+                        group_long |   .0985105         2            .    .2479979
+   group_long#c.longvariable_name1 |   .0168308         2            .    .1087983
+                                x2 |   .4243034         1     .2134749    .5721706
+                verylongfactorname |   .0667386         1            .    .2241798
+----------------------------------------------------------------------------------
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+longvariab~1 |     10.65    1   0.0011 #
+  group_long |
+A rather ..  |      1.64    1   0.2007 #
+       High  |      0.07    1   0.7957 #
+  group_long#|
+          c. |
+longvariab~1 |
+A rather ..  |      5.73    1   0.0167 #
+       High  |      3.15    1   0.0758 #
+          x2 |      0.39    1   0.5313 #
+1.verylong~e |      0.00    1   0.9896 #
+-------------+-------------------------
+simultaneous |     15.32    7   0.0321
+---------------------------------------
+                  # unadjusted p-values
+
+. label values group_long
+
+. quietly regress y i.group_long##i.verylongfactorname x2
+
+. estat szroeter, rhs
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in variable
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+  group_long |
+          2  |      1.68    1   0.1953 #
+          3  |      0.04    1   0.8463 #
+1.verylong~e |      1.40    1   0.2364 #
+  group_long#|
+verylongfa~e |
+        2 1  |      0.46    1   0.4975 #
+        3 1  |      0.80    1   0.3697 #
+          x2 |      0.09    1   0.7631 #
+---------------------------------------
+                  # unadjusted p-values
+
+. estat esize
+
+Effect sizes for linear models
+
+----------------------------------------------------------------------------------
+                            Source |   Eta-Squared     df     [95% Conf. Interval]
+-----------------------------------+----------------------------------------------
+                             Model |   .2369901         6            .    .3469328
+                                   |
+                        group_long |   .0771318         2            .    .2179744
+                verylongfactorname |   .0306481         1            .    .1652347
+     group_long#verylongfactorname |   .1588931         2     .0085381    .3178218
+                                x2 |   .0004296         1            .    .0554524
+----------------------------------------------------------------------------------
+
+. label values g
+
+. 
+. display "=== omitted variable"
+=== omitted variable
+
+. gen x3 = 2 * x1
+
+. regress y x1 x3 x2
+note: x1 omitted because of collinearity
+
+      Source |       SS           df       MS      Number of obs   =        58
+-------------+----------------------------------   F(2, 55)        =     70.69
+       Model |  1216.73394         2  608.366969   Prob > F        =    0.0000
+    Residual |  473.350487        55  8.60637249   R-squared       =    0.7199
+-------------+----------------------------------   Adj R-squared   =    0.7097
+       Total |  1690.08443        57   29.650604   Root MSE        =    2.9337
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+          x1 |          0  (omitted)
+          x3 |   .9043055   .0763859    11.84   0.000     .7512246    1.057386
+          x2 |  -1.163318   .2619617    -4.44   0.000    -1.688301    -.638335
+       _cons |   11.37629   1.043737    10.90   0.000     9.284593    13.46799
+------------------------------------------------------------------------------
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x3 |      7.45    1   0.0063 #
+          x2 |      0.36    1   0.5484 #
+-------------+-------------------------
+simultaneous |      7.99    2   0.0184
+---------------------------------------
+                  # unadjusted p-values
+
+. matrix list r(mtest)
+
+r(mtest)[3,3]
+           chi2         df          p
+o.x1          0          0          .
+  x3  7.4516959          1  .00633767
+  x2  .36011858          1  .54844039
+
+. estat szroeter, rhs
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in variable
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x3 |      6.73    1   0.0095 #
+          x2 |      0.20    1   0.6562 #
+---------------------------------------
+                  # unadjusted p-values
+
+. matrix list r(mtest)
+
+r(mtest)[3,4]
+           chi2         df          p         c1
+o.x1          .          1          .          .
+  x3  6.7303727          1  .00947848  .00947848
+  x2  .19812889          1  .65623541  .65623541
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7199249         2     .5747537    .7903885
+                    |
+                 x1 |          .         0            .           .
+                 x3 |   .7181704         1     .5794577    .7927369
+                 x2 |   .2639251         1     .0846491     .429537
+-------------------------------------------------------------------
+
+. matrix list r(esize)
+
+r(esize)[4,9]
+            eta2    lb_eta2    ub_eta2     omega2  lb_omega2  ub_omega2     df_num     df_den          F
+Model  .71992495  .57475365  .79038851   .7097404  .55929015  .78276627          2         55  70.687966
+ o.x1          .          .          .          0          .          .          0         55          .
+   x3   .7181704  .57945765  .79273692  .71304622  .57181143   .7889685          1         55  140.15338
+   x2  .26392508  .08464913  .42953696   .2505419  .06800639  .41916491          1         55  19.720655
+
+. quietly regress y x1 x3 x2 t
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x2 |      1.27    0.786772
+          x3 |      1.27    0.789972
+           t |      1.01    0.993402
+-------------+----------------------
+    Mean VIF |      1.18
+
+. 
+. display "=== constant only"
+=== constant only
+
+. quietly regress y
+
+. tt estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+invalid syntax
+rc=198
+
+. tt estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |          0         0            .           .
+                    |
+-------------------------------------------------------------------
+rc=0
+
+. matrix list r(esize)
+
+r(esize)[1,9]
+            eta2    lb_eta2    ub_eta2     omega2  lb_omega2  ub_omega2     df_num     df_den          F
+Model          0          .          .          0          .          .          0         58          0
+
+. tt estat hettest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(0)      =     0.00
+         Prob > chi2  =        .
+rc=0
+
+. tt estat hettest, rhs
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(0)      =     0.00
+         Prob > chi2  =        .
+rc=0
+
+. tt estat szroeter, rhs
+(no test to perform)
+rc=0
+
+. tt estat imtest
+(imtest not allowed without covariates)
+rc=0
+
+. 
+. display "=== time-series operators"
+=== time-series operators
+
+. quietly tsset t
+
+. quietly regress y L.x1 D.x2 x1
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x2 |
+         D1. |      1.47    0.678256
+          x1 |
+         --. |      1.34    0.748253
+         L1. |      1.13    0.887982
+-------------+----------------------
+    Mean VIF |      1.31
+
+. estat hettest, rhs
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: L.x1 D.x2 x1
+
+         chi2(3)      =    11.21
+         Prob > chi2  =   0.0106
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |
+         L1. |      0.94    1   0.3329 #
+          x2 |
+         D1. |      0.05    1   0.8311 #
+          x1 |      8.81    1   0.0030 #
+-------------+-------------------------
+simultaneous |     11.21    3   0.0106
+---------------------------------------
+                  # unadjusted p-values
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .6645605         3     .4832617     .745376
+                    |
+                 x1 
+                L1. |   .6460682         2     .4671948    .7359682
+                 x2 
+                D1. |   .1099875         1     .0040927    .2765008
+                 x1 |   .6460682         2     .4671948    .7359682
+-------------------------------------------------------------------
+
+. matrix list r(esize)
+
+r(esize)[4,9]
+            eta2    lb_eta2    ub_eta2     omega2  lb_omega2  ub_omega2     df_num     df_den          F
+Model  .66456047  .48326171  .74537597  .64520819  .45344988  .73068612          3         52  34.340163
+ L.x1  .64606823  .46719477  .73596821  .63245547  .44670226  .72581314          2         52  47.460486
+ D.x2  .10998747  .00409274  .27650082  .09287184          0  .26258737          1         52  6.4261437
+   x1  .64606823  .46719477  .73596821  .63245547  .44670226  .72581314          2         52  47.460486
+
+. 
+. display "=== after anova"
+=== after anova
+
+. quietly anova y g f g#f c.x1 if _n <= 50
+
+. estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7056425         6     .4875857    .7667852
+                    |
+                  g |   .1203905         2            .    .2853367
+                  f |   .0033199         1            .    .1029512
+                g#f |   .1287849         2            .     .295295
+                 x1 |   .6166824         1     .4159094     .725981
+-------------------------------------------------------------------
+
+. matrix list r(esize)
+
+r(esize)[5,9]
+                eta2    lb_eta2    ub_eta2     omega2  lb_omega2  ub_omega2     df_num     df_den          F
+    Model  .70564249  .48758565  .76678524  .66456935  .41608598  .73424365          6         43  17.180145
+     1b.g  .12039049          .  .28533673  .07947842          .  .25209657          2         43  2.9426644
+     0b.f  .00331987          .   .1029512          0          .   .0820896          1         43  .14322977
+1b.g#0b.f  .12878488          .  .29529497  .08826324          .  .26251799          2         43  3.1781758
+       x1   .6166824  .41590937  .72598102  .60776803  .40232587  .71960849          1         43  69.178516
+
+. estat esize, omega
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source | Omega-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .6645694         6      .416086    .7342436
+                    |
+                  g |   .0794784         2            .    .2520966
+                  f |          0         1            .    .0820896
+                g#f |   .0882632         2            .     .262518
+                 x1 |    .607768         1     .4023259    .7196085
+-------------------------------------------------------------------
+
+. estat hettest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(1)      =     6.99
+         Prob > chi2  =   0.0082
+
+. estat hettest, rhs mtest
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+           g |
+          2  |      1.10    1   0.2948 #
+          3  |      0.00    1   0.9763 #
+         1.f |      0.01    1   0.9137 #
+         g#f |
+        2 1  |      0.12    1   0.7334 #
+        3 1  |      1.12    1   0.2902 #
+          x1 |      7.80    1   0.0052 #
+-------------+-------------------------
+simultaneous |     12.43    6   0.0531
+---------------------------------------
+                  # unadjusted p-values
+
+. estat szroeter x1
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in x1
+
+         chi2(1)      =     6.49
+         Prob > chi2  =   0.0109
+
+. estat imtest
+
+Cameron & Trivedi's decomposition of IM-test
+
+---------------------------------------------------
+              Source |       chi2     df      p
+---------------------+-----------------------------
+  Heteroskedasticity |      20.88     12    0.0522
+            Skewness |       4.42      6    0.6206
+            Kurtosis |       1.07      1    0.3020
+---------------------+-----------------------------
+               Total |      26.36     19    0.1205
+---------------------------------------------------
+
+. estat vif
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+           g |
+          2  |      2.69    0.371120
+          3  |      2.94    0.339624
+         1.f |      3.16    0.316296
+         g#f |
+        2 1  |      3.37    0.296894
+        3 1  |      3.85    0.259791
+          x1 |      1.11    0.901208
+-------------+----------------------
+    Mean VIF |      2.85
+
+. estat ovtest
+
+Ramsey RESET test using powers of the fitted values of y
+       Ho:  model has no omitted variables
+                  F(3, 40) =      0.99
+                  Prob > F =      0.4095
+
+. 
+. display "=== without a constant"
+=== without a constant
+
+. quietly regress y x1 x2, noconstant
+
+. tt estat hettest
+not appropriate after regress, nocons
+rc=301
+
+. tt estat hettest x1, iid
+not appropriate after regress, nocons
+rc=301
+
+. tt estat szroeter x1
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in x1
+
+         chi2(1)      =     0.00
+         Prob > chi2  =   0.9953
+rc=0
+
+. tt estat imtest, white
+
+White's test for Ho: homoskedasticity
+         against Ha: unrestricted heteroskedasticity
+
+         chi2(5)      =     22.91
+         Prob > chi2  =    0.0004
+
+Cameron & Trivedi's decomposition of IM-test
+
+---------------------------------------------------
+              Source |       chi2     df      p
+---------------------+-----------------------------
+  Heteroskedasticity |      22.91      5    0.0004
+            Skewness |      10.99      2    0.0041
+            Kurtosis |       2.03      1    0.1540
+---------------------+-----------------------------
+               Total |      35.93      8    0.0000
+---------------------------------------------------
+rc=0
+
+. tt estat esize
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .8974147         2     .8392435    .9231727
+                    |
+                 x1 |   .5413643         1     .3539852    .6585395
+                 x2 |   .1162915         1      .007693    .2780582
+-------------------------------------------------------------------
+rc=0
+
+. tt estat vif, uncentered
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      4.37    0.229089
+          x2 |      4.37    0.229089
+-------------+----------------------
+    Mean VIF |      4.37
+rc=0
+
+. tt estat ovtest
+not appropriate after regress, nocons
+rc=301
+
+. 
+. display "=== weights and other standard errors"
+=== weights and other standard errors
+
+. foreach o in "[aw=w]" "[fw=w]" "[pw=w]" ", vce(robust)" ", vce(cluster g)" ", vce(hc3)" {
+  2.   display `"---- `o'"'
+  3.   quietly regress y x1 x2 `o'
+  4.   tt estat hettest
+  5.   tt estat hettest, rhs mtest
+  6.   tt estat szroeter x1
+  7.   tt estat imtest
+  8.   tt estat esize
+  9.   tt estat vif
+ 10.   tt estat ovtest
+ 11. }
+---- [aw=w]
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(1)      =     6.99
+         Prob > chi2  =   0.0082
+rc=0
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      6.60    1   0.0102 #
+          x2 |      0.22    1   0.6369 #
+-------------+-------------------------
+simultaneous |      7.10    2   0.0287
+---------------------------------------
+                  # unadjusted p-values
+rc=0
+szroeter does not allow weights
+rc=101
+imtest does not support weights
+rc=101
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7230004         2     .5790896    .7927094
+                    |
+                 x1 |   .7224445         1     .5853833    .7959056
+                 x2 |   .2782487         1     .0950857    .4425431
+-------------------------------------------------------------------
+rc=0
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      1.23    0.813046
+          x2 |      1.23    0.813046
+-------------+----------------------
+    Mean VIF |      1.23
+rc=0
+
+Ramsey RESET test using powers of the fitted values of y
+       Ho:  model has no omitted variables
+                  F(3, 52) =      1.28
+                  Prob > F =      0.2906
+rc=0
+---- [fw=w]
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(1)      =    17.24
+         Prob > chi2  =   0.0000
+rc=0
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |     16.27    1   0.0001 #
+          x2 |      0.55    1   0.4586 #
+-------------+-------------------------
+simultaneous |     17.51    2   0.0002
+---------------------------------------
+                  # unadjusted p-values
+rc=0
+szroeter does not allow weights
+rc=101
+imtest does not support weights
+rc=101
+
+Effect sizes for linear models
+
+-------------------------------------------------------------------
+             Source |   Eta-Squared     df     [95% Conf. Interval]
+--------------------+----------------------------------------------
+              Model |   .7230004         2     .6443561    .7727409
+                    |
+                 x1 |   .7224445         1     .6461247    .7738841
+                 x2 |   .2782487         1     .1597182    .3873758
+-------------------------------------------------------------------
+rc=0
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      1.23    0.813046
+          x2 |      1.23    0.813046
+-------------+----------------------
+    Mean VIF |      1.23
+rc=0
+
+Ramsey RESET test using powers of the fitted values of y
+       Ho:  model has no omitted variables
+                 F(3, 137) =      3.37
+                  Prob > F =      0.0203
+rc=0
+---- [pw=w]
+hettest not appropriate with pweighted data
+rc=101
+hettest not appropriate with pweighted data
+rc=101
+szroeter does not allow weights
+rc=101
+imtest does not support weights
+rc=101
+estat esize only works with vce(ols)
+rc=198
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      1.23    0.813046
+          x2 |      1.23    0.813046
+-------------+----------------------
+    Mean VIF |      1.23
+rc=0
+
+Ramsey RESET test using powers of the fitted values of y
+       Ho:  model has no omitted variables
+                  F(3, 52) =      1.67
+                  Prob > F =      0.1845
+rc=0
+---- , vce(robust)
+hettest not appropriate after robust cluster()
+rc=498
+hettest not appropriate after robust cluster()
+rc=498
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in x1
+
+         chi2(1)      =     6.73
+         Prob > chi2  =   0.0095
+rc=0
+
+Cameron & Trivedi's decomposition of IM-test
+
+---------------------------------------------------
+              Source |       chi2     df      p
+---------------------+-----------------------------
+  Heteroskedasticity |      10.20      5    0.0696
+            Skewness |       2.32      2    0.3141
+            Kurtosis |       0.32      1    0.5697
+---------------------+-----------------------------
+               Total |      12.84      8    0.1173
+---------------------------------------------------
+rc=0
+estat esize only works with vce(ols)
+rc=198
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      1.27    0.790118
+          x2 |      1.27    0.790118
+-------------+----------------------
+    Mean VIF |      1.27
+rc=0
+
+Ramsey RESET test using powers of the fitted values of y
+       Ho:  model has no omitted variables
+                  F(3, 52) =      1.21
+                  Prob > F =      0.3162
+rc=0
+---- , vce(cluster g)
+hettest not appropriate after robust cluster()
+rc=498
+hettest not appropriate after robust cluster()
+rc=498
+szroeter does not allow cluster()
+rc=498
+imtest does not support cluster()
+rc=498
+estat esize only works with vce(ols)
+rc=198
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      1.27    0.790118
+          x2 |      1.27    0.790118
+-------------+----------------------
+    Mean VIF |      1.27
+rc=0
+
+Ramsey RESET test using powers of the fitted values of y
+       Ho:  model has no omitted variables
+                  F(3, 52) =      1.21
+                  Prob > F =      0.3162
+rc=0
+---- , vce(hc3)
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+         Variables: fitted values of y
+
+         chi2(1)      =     7.87
+         Prob > chi2  =   0.0050
+rc=0
+
+Breusch-Pagan / Cook-Weisberg test for heteroskedasticity 
+         Ho: Constant variance
+
+---------------------------------------
+    Variable |      chi2   df      p 
+-------------+-------------------------
+          x1 |      7.45    1   0.0063 #
+          x2 |      0.36    1   0.5484 #
+-------------+-------------------------
+simultaneous |      7.99    2   0.0184
+---------------------------------------
+                  # unadjusted p-values
+rc=0
+
+Szroeter's test for homoskedasticity
+
+    Ho: variance constant
+    Ha: variance monotonic in x1
+
+         chi2(1)      =     6.73
+         Prob > chi2  =   0.0095
+rc=0
+
+Cameron & Trivedi's decomposition of IM-test
+
+---------------------------------------------------
+              Source |       chi2     df      p
+---------------------+-----------------------------
+  Heteroskedasticity |      10.20      5    0.0696
+            Skewness |       2.32      2    0.3141
+            Kurtosis |       0.32      1    0.5697
+---------------------+-----------------------------
+               Total |      12.84      8    0.1173
+---------------------------------------------------
+rc=0
+estat esize only works with vce(ols)
+rc=198
+
+    Variable |       VIF       1/VIF  
+-------------+----------------------
+          x1 |      1.27    0.790118
+          x2 |      1.27    0.790118
+-------------+----------------------
+    Mean VIF |      1.27
+rc=0
+
+Ramsey RESET test using powers of the fitted values of y
+       Ho:  model has no omitted variables
+                  F(3, 52) =      1.21
+                  Prob > F =      0.3162
+rc=0
+
+. 
+. display "=== other estimators"
+=== other estimators
+
+. quietly logit f x1 x2
+
+. foreach c in "hettest" "szroeter x1" "imtest" "esize" "archlm" "bgodfrey" "durbinalt" {
+  2.   tt estat `c'
+  3. }
+subcommand estat hettest is unrecognized
+rc=321
+subcommand estat szroeter is unrecognized
+rc=321
+subcommand estat imtest is unrecognized
+rc=321
+subcommand estat esize is unrecognized
+rc=321
+subcommand estat archlm is unrecognized
+rc=321
+subcommand estat bgodfrey is unrecognized
+rc=321
+subcommand estat durbinalt is unrecognized
+rc=321
+
+. quietly svyset _n [pw=w]
+
+. quietly svy: regress y x1 x2
+
+. foreach c in "hettest" "szroeter x1" "imtest" "esize" "vif" {
+  2.   tt estat `c'
+  3. }
+invalid subcommand hettest
+rc=321
+invalid subcommand szroeter
+rc=321
+invalid subcommand imtest
+rc=321
+invalid subcommand esize
+rc=321
+invalid subcommand vif
+rc=321
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2015_regress_postestimation.log
+  log type:  text
+ closed on:  23 Dec 2026, 23:20:13
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

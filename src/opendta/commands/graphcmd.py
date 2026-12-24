@@ -153,6 +153,36 @@ def cmd_rvpplot(s: "Session", args: str) -> None:
     _post(rvpplot, s, args)
 
 
+@command("avplot", "avplot")
+def cmd_avplot(s: "Session", args: str) -> None:
+    from ..graphics.postplots import avplot
+    _post(avplot, s, args)
+
+
+@command("avplots", "avplots")
+def cmd_avplots(s: "Session", args: str) -> None:
+    from ..graphics.postplots import avplots
+    _post(avplots, s, args)
+
+
+@command("cprplot", "cprplot")
+def cmd_cprplot(s: "Session", args: str) -> None:
+    from ..graphics.postplots import cprplot
+    _post(cprplot, s, args)
+
+
+@command("acprplot", "acprplot")
+def cmd_acprplot(s: "Session", args: str) -> None:
+    from ..graphics.postplots import acprplot
+    _post(acprplot, s, args)
+
+
+@command("lvr2plot", "lvr2plot")
+def cmd_lvr2plot(s: "Session", args: str) -> None:
+    from ..graphics.postplots import lvr2plot
+    _post(lvr2plot, s, args)
+
+
 @command("marginsplot", "marginsplot")
 def cmd_marginsplot(s: "Session", args: str) -> None:
     from ..graphics.postplots import marginsplot

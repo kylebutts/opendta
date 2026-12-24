@@ -69,7 +69,7 @@ def cmd_cii(s: "Session", args: str) -> None:
     o = match_options(opt, {"level": 1, "exact": 2, "wald": 2, "wilson": 2, "agresti": 2,
                             "jeffreys": 2, "poisson": 1, "exposure": 3, "sd": 2})
     level = _level(s, o)
-    # the old syntax (Stata 14.0) has no r(level) (compat 0801). VERIFY: proportions and Poisson
+    # the old syntax (Stata 14.0) has no r(level) (compat 0801 and 2009)
     lev = {} if old else {"level": level}
     out = s.output
     if kind == "means":
@@ -103,7 +103,7 @@ def cmd_cii(s: "Session", args: str) -> None:
         out.write("-" * 13 + "+" + "-" * 63 + "\n", "text")
         out.write(" " * 12 + " |", "text")
         out.write(f" {E:>10,.0f}   {g9(rate)}   {g9(se)}    {g9(lo).rjust(12)}   {g9(hi).rjust(9)}\n", "result")
-        s.r = {"N": E, "mean": rate, "se": se, "lb": lo, "ub": hi, **lev}
+        s.r = {"lb": lo, "ub": hi, "N": E, "mean": rate, "se": se, **lev}
         return
     if kind == "proportions":
         if len(vals) != 2:
@@ -123,7 +123,7 @@ def cmd_cii(s: "Session", args: str) -> None:
         out.write("-" * 13 + "+" + "-" * 63 + "\n", "text")
         out.write(" " * 12 + " |", "text")
         out.write(f" {n:>10,.0f}   {g9(ph)}   {g9(se)}    {g9(lo).rjust(12)}   {g9(hi).rjust(9)}\n", "result")
-        s.r = {"N": n, "proportion": ph, "se": se, "lb": lo, "ub": hi, **lev}
+        s.r = {"N": n, "mean" if old else "proportion": ph, "se": se, "lb": lo, "ub": hi, **lev}
         return
     if kind == "variances":
         # cii variances #obs #variance (or #sd with the sd option)

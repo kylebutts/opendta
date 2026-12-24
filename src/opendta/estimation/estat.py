@@ -56,18 +56,33 @@ def cmd_estat(s: "Session", args: str) -> None:
                 return
         if len(sub) >= 3 and "summarize".startswith(sub):
             raise StataError(321, "invalid subcommand summarize")   # VERIFY the return code
-    table = [("ic", 2), ("vce", 3), ("summarize", 3), ("hettest", 3), ("ovtest", 3), ("dwatson", 3),
+    table = [("ic", 2), ("vce", 3), ("summarize", 3), ("hettest", 4), ("ovtest", 3), ("dwatson", 3),
              ("classification", 5), ("gof", 3), ("esample", 7), ("bootstrap", 4), ("effects", 3),
-             ("vif", 3)]
+             ("vif", 3), ("szroeter", 3), ("imtest", 3), ("esize", 3), ("archlm", 5), ("bgodfrey", 3),
+             ("durbinalt", 3)]
     full = next((n for n, m in table if len(sub) >= m and n.startswith(sub)), None)
     if full is None:
         raise StataError(321, f"subcommand estat {sub} is unrecognized")   # compat 1902
-    fn = {"ic": _ic, "vce": _vce, "summarize": _summarize, "hettest": _hettest, "ovtest": _ovtest, "dwatson": _dwatson,
-          "classification": _classification, "gof": _gof, "bootstrap": _bootstrap, "effects": _effects,
-          "vif": _vif}.get(full)
+    if full in ("hettest", "szroeter", "imtest", "esize", "vif", "archlm", "bgodfrey", "durbinalt"):
+        _after_regress(s, est, full, sub, rest)
+        return
+    fn = {"ic": _ic, "vce": _vce, "summarize": _summarize, "ovtest": _ovtest, "dwatson": _dwatson,
+          "classification": _classification, "gof": _gof, "bootstrap": _bootstrap, "effects": _effects}.get(full)
     if fn is None:
         raise StataError(321, f"subcommand estat {sub} is unrecognized")
     fn(s, est, rest)
+
+
+def _after_regress(s: "Session", est, name: str, sub: str, rest: str) -> None:
+    """The tests of regpost.py: those of time series only after regress (and durbinalt after
+    newey), the others also after anova (compat 2015 and 2016)."""
+    from . import regpost
+    if s.e.get("prefix") == "svy":
+        raise StataError(321, f"invalid subcommand {name}")
+    also = {"archlm": ("regress",), "bgodfrey": ("regress",), "durbinalt": ("regress", "newey")}
+    if est.cmd not in also.get(name, ("regress", "anova")):
+        raise StataError(321, f"subcommand estat {sub} is unrecognized")
+    getattr(regpost, f"estat_{name}")(s, est, rest)
 
 
 def _opts(rest: str, spec: dict) -> tuple[str, dict]:
@@ -224,65 +239,18 @@ def _regress_data(s: "Session", est):
     return X, y, X @ b, mask
 
 
-def _ols(X: np.ndarray, y: np.ndarray):
-    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
-    e = y - X @ beta
-    return beta, e
-
-
-def _hettest(s: "Session", est, rest: str) -> None:
-    body, o = _opts(rest, {"rhs": 3, "iid": 3, "fstat": 3, "normal": 3, "mtest": 2})
-    if est.cmd != "regress":
-        raise StataError(321, "estat hettest not valid")
-    X, y, yhat, mask = _regress_data(s, est)
-    e = y - yhat
-    N = len(y)
-    if o.get("rhs"):
-        Z = X[:, :-1] if est.names and est.names[-1] == "_cons" else X
-        Z = Z[:, [j for j in range(Z.shape[1]) if np.ptp(Z[:, j]) > 0]]
-        desc = " ".join(n for n in est.names if n != "_cons" and "o." not in n and "b." not in n)
-    elif body:
-        names = s.expand_varlist(body)
-        Z = np.column_stack([s.data.get(n).data[mask].astype(float) for n in names])
-        desc = " ".join(names)
-    else:
-        Z = yhat[:, None]
-        desc = f"fitted values of {est.depvar}"
-    Zc = np.column_stack([Z, np.ones(N)])
-    df = Z.shape[1]
-    if o.get("iid") or o.get("fstat"):
-        u = e * e
-        _, r = _ols(Zc, u)
-        r2 = 1 - (r @ r) / ((u - u.mean()) @ (u - u.mean()))
-        stat = N * r2
-        kind = "iid"
-    else:
-        sig2 = (e @ e) / N
-        u = e * e / sig2
-        # ESS with centered regressors, without subtracting large sums (compat 0802: chi2 close to
-        # zero)
-        uc = u - u.mean()
-        Zm = Z - Z.mean(axis=0)
-        beta = np.linalg.lstsq(Zm, uc, rcond=None)[0]
-        stat = float(uc @ (Zm @ beta)) / 2
-        kind = "normal"
-    p = float(_chi2_tail(stat, df))
-    out = s.output
-    out.write("\nBreusch-Pagan / Cook-Weisberg test for heteroskedasticity \n", "text")
-    out.write("         Ho: Constant variance\n", "text")
-    out.write(f"         Variables: {desc}\n", "text")
-    out.write("\n", "text")
-    out.write(f"         chi2({df})      =  {stat:>7.2f}\n", "text")
-    out.write(f"         Prob > chi2  =   {p:.4f}\n", "text")
-    s.r = dict(reversed([("p", p), ("df", float(df)), ("chi2", stat)]))
-
-
 def _ovtest(s: "Session", est, rest: str) -> None:
     _, o = _opts(rest, {"rhs": 3})
-    if est.cmd != "regress":
+    from ..core.regdiag import ols
+    from .regpost import Fit, is_ols
+    if not is_ols(est):
         raise StataError(321, "estat ovtest not valid")
-    X, y, yhat, _ = _regress_data(s, est)
-    N, k = X.shape
+    if not est.constant:
+        raise StataError(301, "not appropriate after regress, nocons")   # compat 2015
+    f = Fit(s, est)
+    X, y, yhat, w = f.X, f.y, f.yhat, f.w
+    N = len(y) if w is None else round(float(w.sum()))
+    k = X.shape[1]
     if o.get("rhs"):
         base = [j for j in range(k) if np.ptp(X[:, j]) > 0]
         extra = np.column_stack([X[:, j] ** p for j in base for p in (2, 3, 4)])
@@ -294,13 +262,19 @@ def _ovtest(s: "Session", est, rest: str) -> None:
         f32 = lambda a: a.astype(np.float32).astype(float)   # noqa: E731
         extra = np.column_stack([f32(z ** 2), f32(z ** 3), f32(z ** 4)])
         desc = "powers of the fitted values of " + est.depvar
-    _, e0 = _ols(X, y)
+    if w is not None:
+        X, extra, y = (a * np.sqrt(w).reshape(-1, *[1] * (a.ndim - 1)) for a in (X, extra, y))
+    _, e0, _ = ols(X, y)
     Xa = np.column_stack([X, extra])
-    _, e1 = _ols(Xa, y)
+    b1, e1, rank = ols(Xa, y)
     q = extra.shape[1]
-    rank = np.linalg.matrix_rank(Xa)
     df_r = N - rank
-    F = ((e0 @ e0 - e1 @ e1) / q) / ((e1 @ e1) / df_r)
+    if est.wtype == "pweight":        # a robust Wald test (compat 2015)
+        XX = np.linalg.pinv(Xa.T @ Xa)
+        V = XX @ ((Xa * (e1 * e1)[:, None]).T @ Xa) @ XX * N / df_r
+        F = float(b1[k:] @ np.linalg.solve(V[k:, k:], b1[k:])) / q
+    else:
+        F = ((e0 @ e0 - e1 @ e1) / q) / ((e1 @ e1) / df_r)
     p = float(st.f.sf(F, q, df_r))
     out = s.output
     out.write(f"\nRamsey RESET test using {desc}\n", "text")
@@ -310,50 +284,6 @@ def _ovtest(s: "Session", est, rest: str) -> None:
     s.r = dict(reversed([("p", p), ("F", F), ("df", float(q)), ("df_r", float(df_r))]))
 
 
-
-def vif_values(X: np.ndarray, uncentered: bool = False) -> np.ndarray:
-    """Variance inflation factor of each column of X: 1/(1 - R2) of the regression of the
-    column on the others; R2 is centered (with a constant) unless uncentered."""
-    out = []
-    for j in range(X.shape[1]):
-        y, Z = X[:, j], np.delete(X, j, axis=1)
-        if not uncentered:
-            Z = np.column_stack([Z, np.ones(len(y))])
-        _, e = _ols(Z, y)
-        tss = y @ y if uncentered else ((y - y.mean()) @ (y - y.mean()))
-        out.append(tss / (e @ e) if e @ e > 0 else math.inf)
-    return np.array(out)
-
-
-def _vif(s: "Session", est, rest: str) -> None:
-    """estat vif ([R] regress postestimation). VERIFY: the layout, the order of ties and the
-    rows of the uncentered table."""
-    _, o = _opts(rest, {"uncentered": 3})
-    if est.cmd != "regress":
-        raise StataError(321, "subcommand estat vif is unrecognized")   # compat 2008
-    X, _, _, _ = _regress_data(s, est)
-    names = [n for n, k in zip(est.names, np.abs(np.diag(est.V)) > 0) if k]
-    has_cons = bool(names) and names[-1] == "_cons"
-    unc = bool(o.get("uncentered"))
-    if not has_cons and not unc:
-        raise StataError(301, "not appropriate after regress, nocons;\n"
-                              "use option uncentered to get uncentered VIFs")
-    if not unc:
-        X, names = X[:, :-1], names[:-1]
-    v = vif_values(X, unc)
-    order = sorted(range(len(v)), key=lambda j: -v[j])
-    out = s.output
-    out.write("\n    Variable |       VIF       1/VIF  \n-------------+----------------------\n", "text")
-    for j in order:
-        out.write(f"{_short(names[j]):>12} | {v[j]:>9.2f}    {1 / v[j]:.6f}\n", "text")
-    out.write("-------------+----------------------\n", "text")
-    out.write(f"{'Mean VIF':>12} | {v.mean():>9.2f}\n", "text")
-    # compat 2008: r(vif_#) holds the float value, and return list shows them from the last
-    r = {}
-    for i, j in enumerate(order, 1):
-        r[f"vif_{i}"] = float(np.float32(v[j]))
-        r[f"name_{i}"] = names[j]
-    s.r = r
 
 def _dwatson(s: "Session", est, rest: str) -> None:
     from ..core.tsstats import durbin_watson

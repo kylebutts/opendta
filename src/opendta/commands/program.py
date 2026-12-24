@@ -9,7 +9,10 @@ from typing import TYPE_CHECKING
 
 from ..core.errors import (BreakLoop, ContinueLoop, ExitRequest, StataError,
                            STANDARD_MESSAGES)
+from ..core.dataset import check_name
+from ..core.formats import is_format, parse_format
 from ..lang.lexer import split_commands
+from ..lang.syntax import match_options
 from ..lang.words import split_words
 from .registry import command
 from ._util import shown_path
@@ -214,4 +217,54 @@ def cmd_confirm(s: "Session", args: str) -> None:
             if not re.match(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$", name):
                 raise StataError(7, f"{name} invalid name")
         return
+    m = re.match(r"^(?:(new|numeric|string|byte|int|long|float|double|strL|str\d+)\s+)?"
+                 r"v(?:a|ar|ari|aria|ariab|ariabl|ariable)?(?:\s+(.*))?$", t)
+    if m:
+        _confirm_variable(s, m.group(1), m.group(2) or "")
+        return
+    m = re.match(r"^e(?:x|xi|xis|xist|xiste|xisten|xistenc|xistence)?(?:\s+(.*))?$", t)
+    if m:
+        if not (m.group(1) or "").strip():
+            raise StataError(6, "'' found where something expected")
+        return
+    m = re.match(r"^(mat(?:r|ri|rix)?|sca(?:l|la|lar)?)\s+(\S+)$", t)
+    if m:
+        kind, where = ("matrix", getattr(s, "matrices", {})) if m.group(1).startswith("mat") else ("scalar", s.scalars)
+        if m.group(2) not in where:
+            raise StataError(111, f"{kind} {m.group(2)} not found")
+        return
+    m = re.match(r"^(?:(numeric|string|date)\s+)?fo(?:r|rm|rma|rmat)?\s+(\S+)$", t)
+    if m:
+        want, text = m.groups()
+        kind = None
+        if is_format(text):
+            kind = {"s": "string", "t": "date"}.get(parse_format(text).kind, "numeric")
+        # a date format is also numeric (compat 2012)
+        if kind is None or (want and want != kind and not (want == "numeric" and kind == "date")):
+            raise StataError(7, f"'{text}' found where {want + ' ' if want else ''}format expected")
+        return
     raise StataError(198, "invalid syntax")
+
+
+def _confirm_variable(s: "Session", kind: str | None, text: str) -> None:
+    """confirm [new|numeric|string|type] variable varlist [, exact]"""
+    text, _, opts = text.partition(",")
+    exact = bool(match_options(opts, {"exact": 5}).get("exact")) if opts.strip() else False
+    words = text.split()
+    if not words:
+        raise StataError(7, "'' found where varname expected")
+    if kind == "new":
+        for name in words:
+            check_name(name)
+            if s.data.has(name):
+                raise StataError(110, f"variable {name} already defined")
+        return
+    if exact:
+        for name in words:
+            if not s.data.has(name):
+                raise StataError(111, f"variable {name} not found")
+    for name in words if exact else s.expand_varlist(text):
+        var = s.data.get(name)
+        ok = {None: True, "numeric": not var.is_string, "string": var.is_string}.get(kind, var.vtype == kind)
+        if not ok:
+            raise StataError(7, f"'{name}' found where {kind} variable expected")

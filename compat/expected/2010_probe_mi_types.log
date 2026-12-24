@@ -1,0 +1,290 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2010_probe_mi_types.log
+  log type:  text
+ opened on:  23 Dec 2026, 20:03:01
+
+. * Probe: what compat 1201 does not settle about mi: the step that turns an imputed 0/1 variable
+. * into byte, the conditional models with three imputed variables, and the F test with few
+. * degrees of freedom (k(M-1) <= 4). The imputed values are not expected to match.
+. version 14
+
+. clear
+
+. set seed 2010
+
+. set obs 200
+number of observations (_N) was 0, now 200
+
+. generate x = runiform()
+
+. generate a = runiform() < .5
+
+. generate b = floor(3*runiform()) + 1
+
+. generate c = x + runiform()
+
+. generate y = x + a + 2*invnormal(runiform())
+
+. replace a = . if runiform() < .1
+(22 real changes made, 22 to missing)
+
+. replace b = . if runiform() < .2
+(44 real changes made, 44 to missing)
+
+. replace c = . if runiform() < .3
+(56 real changes made, 56 to missing)
+
+. mi set mlong
+
+. mi register imputed a b c
+(98 m=0 obs. now marked as incomplete)
+
+. 
+. display "=== storage types after each method"
+=== storage types after each method
+
+. mi impute logit a = x y, add(2) rseed(1)
+
+Univariate imputation                       Imputations =        2
+Logistic regression                               added =        2
+Imputed: m=1 through m=2                        updated =        0
+
+------------------------------------------------------------------
+                   |               Observations per m             
+                   |----------------------------------------------
+          Variable |   Complete   Incomplete   Imputed |     Total
+-------------------+-----------------------------------+----------
+                 a |        178           22        22 |       200
+------------------------------------------------------------------
+(complete + incomplete = total; imputed is the minimum across m
+ of the number of filled-in observations.)
+
+. describe a b c
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+a               byte    %9.0g                 
+b               float   %9.0g                 
+c               float   %9.0g                 
+
+. mi impute ologit b = x y, replace rseed(1)
+
+Univariate imputation                       Imputations =        2
+Ordered logistic regression                       added =        0
+Imputed: m=1 through m=2                        updated =        2
+
+------------------------------------------------------------------
+                   |               Observations per m             
+                   |----------------------------------------------
+          Variable |   Complete   Incomplete   Imputed |     Total
+-------------------+-----------------------------------+----------
+                 b |        156           44        44 |       200
+------------------------------------------------------------------
+(complete + incomplete = total; imputed is the minimum across m
+ of the number of filled-in observations.)
+
+. describe a b c
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+a               byte    %9.0g                 
+b               byte    %9.0g                 
+c               float   %9.0g                 
+
+. mi impute chained (regress) c (logit) a (mlogit) b = x y, replace rseed(1)
+
+Conditional models:
+                 a: logit a i.b c x y
+                 b: mlogit b i.a c x y
+                 c: regress c i.a i.b x y
+
+Performing chained iterations ...
+
+Multivariate imputation                     Imputations =        2
+Chained equations                                 added =        0
+Imputed: m=1 through m=2                        updated =        2
+
+Initialization: monotone                     Iterations =       20
+                                                burn-in =       10
+
+                 c: linear regression
+                 a: logistic regression
+                 b: multinomial logistic regression
+
+------------------------------------------------------------------
+                   |               Observations per m             
+                   |----------------------------------------------
+          Variable |   Complete   Incomplete   Imputed |     Total
+-------------------+-----------------------------------+----------
+                 c |        144           56        56 |       200
+                 a |        178           22        22 |       200
+                 b |        156           44        44 |       200
+------------------------------------------------------------------
+(complete + incomplete = total; imputed is the minimum across m
+ of the number of filled-in observations.)
+
+. describe a b c
+
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+a               byte    %9.0g                 
+b               byte    %9.0g                 
+c               float   %9.0g                 
+
+. 
+. display "=== model test with k(M-1) <= 4"
+=== model test with k(M-1) <= 4
+
+. mi estimate: regress y x
+
+Multiple-imputation estimates                   Imputations       =          2
+Linear regression                               Number of obs     =        200
+                                                Average RVI       =     0.0000
+                                                Largest FMI       =     0.0000
+                                                Complete DF       =        198
+DF adjustment:   Small sample                   DF:     min       =     196.03
+                                                        avg       =     196.03
+                                                        max       =     196.03
+Model F test:       Equal FMI                   F(   1,  196.0)   =       6.59
+Within VCE type:          OLS                   Prob > F          =     0.0110
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   1.278197   .4979433     2.57   0.011     .2961838    2.260211
+       _cons |   .3630795   .3020681     1.20   0.231    -.2326409    .9587999
+------------------------------------------------------------------------------
+
+. mi estimate: regress y x c
+
+Multiple-imputation estimates                   Imputations       =          2
+Linear regression                               Number of obs     =        200
+                                                Average RVI       =     1.1524
+                                                Largest FMI       =     0.8719
+                                                Complete DF       =        197
+DF adjustment:   Small sample                   DF:     min       =       1.60
+                                                        avg       =       2.31
+                                                        max       =       3.12
+Model F test:       Equal FMI                   F(   2,    3.7)   =       1.21
+Within VCE type:          OLS                   Prob > F          =     0.3959
+
+------------------------------------------------------------------------------
+           y |      Coef.   Std. Err.      t    P>|t|     [95% Conf. Interval]
+-------------+----------------------------------------------------------------
+           x |   1.194162    1.30473     0.92   0.449    -3.958847     6.34717
+           c |   .0725053   1.080284     0.07   0.954    -5.881257    6.026268
+       _cons |   .3265881   .5668494     0.58   0.603    -1.439086    2.092262
+------------------------------------------------------------------------------
+
+. ereturn list
+
+scalars:
+               e(df_m) =  .
+                 e(ll) =  .
+               e(rmse) =  .
+                e(mss) =  .
+                 e(r2) =  .
+                e(rss) =  .
+                  e(N) =  200
+               e(df_r) =  197
+               e(r2_a) =  .
+               e(ll_0) =  .
+               e(rank) =  .
+                  e(F) =  .
+         e(_dfnote_mi) =  0
+         e(mcerror_mi) =  0
+           e(N_min_mi) =  200
+           e(N_max_mi) =  200
+         e(cilevel_mi) =  95
+           e(k_exp_mi) =  0
+       e(reparm_rc_mi) =  .
+       e(esampvary_mi) =  0
+               e(M_mi) =  2
+               e(N_mi) =  200
+            e(df_c_mi) =  197
+            e(df_r_mi) =  3.661116812473931
+            e(df_m_mi) =  2
+               e(F_mi) =  1.206183647619359
+       e(rvi_avg_F_mi) =  1.728589987984594
+            e(ufmi_mi) =  0
+               e(p_mi) =  .395912081591764
+         e(rvi_avg_mi) =  1.152408709282263
+         e(fmi_max_mi) =  .8718797465393484
+          e(df_max_mi) =  3.118918121219744
+          e(df_avg_mi) =  2.306586482845518
+          e(df_min_mi) =  1.601343522889438
+      e(k_eq_model_mi) =  1
+
+macros:
+    e(_sortseedcmd_mi) : "1323065081XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+       e(_sortseed_mi) : "542732921XZA112210f4b16c1cb10507a1f38cb440c40003c9a83566fa1201b69ab0aff2f2401e18"
+         e(cmdline_mi) : "mi estimate : regress y x c"
+      e(_estat_cmd_mi) : "regress_estat"
+      e(_marginsok_mi) : "XB default"
+        e(_predict_mi) : "regres_p"
+                 e(mi) : "mi"
+                e(cmd) : "mi estimate"
+            e(ecmd_mi) : "regress"
+             e(cmd_mi) : "regress"
+          e(prefix_mi) : "mi estimate"
+           e(title_mi) : "Multiple-imputation estimates"
+            e(wvce_mi) : "ols"
+       e(modeltest_mi) : "Equal FMI"
+        e(dfadjust_mi) : "Small sample"
+              e(rc_mi) : "0 0"
+           e(m_est_mi) : "1 2"
+               e(m_mi) : "1 2"
+       e(names_vvs_mi) : "ll rmse mss r2 rss r2_a F"
+            e(cmdline) : "regress y x c"
+             e(depvar) : "y"
+              e(title) : "Linear regression"
+              e(model) : "ols"
+                e(vce) : "ols"
+
+matrices:
+               e(b_mi) :  1 x 3
+               e(V_mi) :  3 x 3
+               e(B_mi) :  3 x 3
+               e(W_mi) :  3 x 3
+              e(df_mi) :  1 x 3
+             e(rvi_mi) :  1 x 3
+            e(pise_mi) :  1 x 3
+             e(fmi_mi) :  1 x 3
+              e(re_mi) :  1 x 3
+
+. 
+. display "=== describe after mi extract"
+=== describe after mi extract
+
+. mi extract 1, clear
+
+. describe
+
+Contains data
+  obs:           200                          
+ vars:             5                          
+ size:         2,800                          
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+              storage   display    value
+variable name   type    format     label      variable label
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+x               float   %9.0g                 
+a               byte    %9.0g                 
+b               byte    %9.0g                 
+c               float   %9.0g                 
+y               float   %9.0g                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Sorted by: 
+     Note: Dataset has changed since last saved.
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/compat/stata/2010_probe_mi_types.log
+  log type:  text
+ closed on:  23 Dec 2026, 20:03:02
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

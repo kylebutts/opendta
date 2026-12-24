@@ -230,6 +230,8 @@ def expand_fv(ds: "Dataset", text: str, abbrev: bool = True) -> list[Term]:
     seen: set = set()
 
     def add(t: Term) -> None:
+        # c.x#i.g is g#c.x: the factors come first (compat 2015)
+        t.comps.sort(key=lambda c: not c.factor)
         k = t.key()
         if k not in seen:
             seen.add(k)
@@ -428,7 +430,8 @@ def build_design(ds: "Dataset", terms: list[Term], mask: np.ndarray, *,
                 else:
                     if t.is_interaction or c.explicit_c:
                         pre = tsops.ops_name(c.ts)
-                        parts.append(f"c{pre}.{c.var}" if pre else f"c.{c.var}")
+                        op = "co" if is_base else "c"       # 1b.g#co.x (compat 2015)
+                        parts.append(f"{op}{pre}.{c.var}")
                     else:
                         parts.append(c.tsname)
                     y = y * vals[k]

@@ -81,3 +81,65 @@ def test_subpop_and_cloglog_estimates(run):
     assert run.rc == 0 and "Subpop. no. obs" in out
     n = run.eval("e(N_sub)")
     assert n == run.eval("r(N)") or n > 0
+
+
+BRR = """clear
+set obs 240
+gen h = ceil(_n/20)
+gen u = ceil(_n/10)
+gen y = mod(_n*_n, 13) + mod(u, 5)
+svyset u, strata(h) vce(brr)
+"""
+
+
+def _paley(q):
+    """Hadamard matrix of order q + 1, for a prime q = 3 modulo 4."""
+    squares = {i * i % q for i in range(1, q)}
+    H = np.ones((q + 1, q + 1))
+    for i in range(q):
+        for j in range(q):
+            H[i + 1, j + 1] = 1 if (j - i) % q in squares else -1
+    return H
+
+
+def _define(run, name, H):
+    rows = " \\ ".join(", ".join(f"{v:g}" for v in r) for r in H)
+    run(f"matrix {name} = ({rows})\n")
+
+
+@pytest.mark.parametrize("q", [11, 19, 23])
+def test_brr_hadamard_orders(run, q):
+    """Orders 12, 20 and 24. The columns are orthogonal, so with mse the variance of a total is the
+    linearized one (replicates are stored as float, hence the tolerance)."""
+    H = _paley(q)
+    n = q + 1
+    assert np.array_equal(H.T @ H, n * np.eye(n))
+    run(BRR)
+    _define(run, "H", H)
+    run("svy, hadamard(H) mse: total y\n")
+    brr = _se(run)
+    assert run.session.e["N_reps"] == n and run.session.e["df_r"] == n - 1
+    run("svy, vce(linearized): total y\n")
+    assert np.allclose(brr, _se(run), rtol=1e-5)
+
+
+def test_brr_hadamard_checks(run):
+    H = _paley(11)
+    run(BRR)
+    bad = H.copy()
+    bad[1, 1] *= -1
+    for M, rc in ((bad, 459), (2 * H, 459), (H[:, :11], 459), (_paley(3), 198)):
+        _define(run, "M", M)
+        assert f"{rc}\n" == run("capture svy, hadamard(M): mean y\ndisplay _rc\n")
+
+
+def test_brr_fay_in_prefix(run):
+    """fay() of the prefix gives the same as fay() of svyset."""
+    run(BRR + "gen r = y^2 + 1\n")
+    _define(run, "H", _paley(11))
+    run("svy, hadamard(H): ratio y/r\n")
+    plain = _se(run)
+    run("svy, hadamard(H) fay(.5): ratio y/r\n")
+    fay = _se(run)
+    run("svyset u, strata(h) vce(brr) fay(.5)\nsvy, hadamard(H): ratio y/r\n")
+    assert np.allclose(fay, _se(run)) and not np.allclose(fay, plain, rtol=1e-6)

@@ -38,6 +38,7 @@ ALIASES = {
     "mlexp": "ml", "mleval": "ml", "mlsum": "ml", "mlvecsum": "ml", "mlmatsum": "ml",
     "mkspline": "modelbuild", "xi": "modelbuild", "nestreg": "modelbuild", "stepwise": "modelbuild", "fp": "modelbuild", "mfp": "modelbuild",
     "testnl": "postest2", "predictnl": "postest2", "linktest": "postest2", "contrast": "postest2", "pwcompare": "postest2", "pwmean": "postest2", "suest": "postest2",
+    "avplots": "avplot", "cprplot": "avplot", "acprplot": "avplot", "lvr2plot": "avplot",
     "bitest": "basetests", "bitesti": "basetests", "ksmirnov": "basetests", "median": "basetests", "nptrend": "basetests", "runtest": "basetests", "tetrachoric": "basetests", "ktau": "basetests", "pcorr": "basetests",
     "ameans": "basestats", "icc": "basestats", "loneway": "basestats", "esize": "basestats", "esizei": "basestats", "lnskew0": "basestats", "ladder": "basestats", "boxcox": "basestats",
     "quantile": "basegraphs", "symplot": "basegraphs", "serrbar": "basegraphs", "dotplot": "basegraphs", "sunflower": "basegraphs", "lpoly": "basegraphs", "cusum": "basegraphs", "gladder": "basegraphs", "qqplot": "basegraphs", "qladder": "basegraphs",

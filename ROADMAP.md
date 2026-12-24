@@ -490,7 +490,7 @@ Left out of 1.0 on purpose, as known limitations: `import haver`, which reads Ha
 
 ## After 1.0
 
-What comes once every command of Stata 14 is covered, in priority order. These are improvements over Stata for population-based health surveys and epidemiology, plus later Stata versions. Most of them have no Stata 14 counterpart, so their reference is the literature or R (`survey`) rather than a Stata log; each one states how it is validated. The statistics go in `core/`, apart from the syntax (see [docs/next-steps.md](docs/next-steps.md)).
+What comes once every command of Stata 14 is covered, in priority order. These are improvements over Stata for population-based health surveys and epidemiology, plus some features of later Stata versions. Most of them have no Stata 14 counterpart, so their reference is the literature or R (`survey`) rather than a Stata log; each one states how it is validated. The statistics go in `core/`, apart from the syntax (see [docs/next-steps.md](docs/next-steps.md)).
 
 **P0: complex surveys and epidemiology**
 
@@ -527,7 +527,7 @@ What comes once every command of Stata 14 is covered, in priority order. These a
 **P3: later**
 
 17. Small-area estimation (Fay-Herriot area models).
-18. The commands and changes of each later Stata version, one at a time, up to Stata 19.
+18. Selected commands and changes of later Stata versions, up to Stata 19. The coverage is more limited than for Stata 14, the only version available to the project for testing: these features follow the public manuals and are checked against the literature or R where possible, not against a Stata log.
 19. A version that runs in the web browser (see Long term).
 
 ## Long term
@@ -535,7 +535,7 @@ What comes once every command of Stata 14 is covered, in priority order. These a
 For the record, the order after 1.0:
 
 1. Finish every command of the target version (the blocks in [docs/next-steps.md](docs/next-steps.md)) and release 1.0. Nothing from [After 1.0](#after-10) comes first.
-2. The priorities of [After 1.0](#after-10), then the commands and changes of each later Stata version, one version at a time, up to Stata 19.
+2. The priorities of [After 1.0](#after-10), then selected commands and changes of later Stata versions, with more limited coverage (item 18).
 3. A version that runs in the web browser, without installing anything: the statistical core (Python, NumPy and SciPy) runs in WebAssembly through Pyodide. It builds on the separation between the statistical core and the Stata layer that new commands already follow.
 
 Out of scope: reading the `.gph` files saved by Stata, whose format has no public specification ([development policy](docs/clean-room-policy.md)); OpenDTA saves graphs in its own `.gph` format.

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..core.errors import StataError
 from ..lang.words import strip_outer_quotes
 from .registry import command
 
@@ -23,9 +22,7 @@ def cmd_doedit(s: "Session", args: str) -> None:
 
 @command("cls")
 def cmd_cls(s: "Session", args: str) -> None:
-    """Clears the Results window ([R] cls). Without the interface (console or batch mode)
-    there is no Results window, so it does nothing; open logs keep their text. VERIFY: the
-    effect in a log, which the manual does not describe."""
-    if args.strip():
-        raise StataError(198, "invalid syntax")
+    """Clears the Results window ([R] cls); open logs keep their text and record the command.
+    In the console it clears the terminal (Stata's console does not have the command); batch
+    mode has nothing to clear. Stata ignores whatever follows the command."""
     s.output.clear()

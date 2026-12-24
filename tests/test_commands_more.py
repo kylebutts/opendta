@@ -9,8 +9,10 @@ def test_cls_command(run):
     run.session.output.add_clear_listener(lambda: cleared.append(True))
     assert run("cls") == "" and run.rc == 0
     assert cleared == [True]
-    out = run("capture noisily cls extra\ndisplay _rc")
-    assert out.splitlines()[-1].strip() == "198" and cleared == [True]
+    # Stata ignores what follows the command
+    assert run("cls extra") == "" and run.rc == 0
+    assert run("cls, extra") == "" and run.rc == 0
+    assert cleared == [True] * 3
 
 
 @pytest.mark.parametrize("cmd, rc, msg", [

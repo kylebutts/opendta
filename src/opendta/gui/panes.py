@@ -88,7 +88,8 @@ class ResultsView(QPlainTextEdit):
     def append_styled(self, text: str, style: str) -> None:
         if self._just_cleared:
             self._just_cleared = False
-            # the blank line that ends the command that cleared the window is not kept
+            # the blank line that ends the command that cleared the window is not kept (VERIFY:
+            # batch mode has no window, so the Stata log does not show what is left on screen)
             if text == "\n":
                 return
         self._segments.append((text, style))

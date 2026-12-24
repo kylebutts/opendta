@@ -1,0 +1,36 @@
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/.claude/worktrees/agent-a7c489709d0248c7a/compat/stata/2011_cls.log
+  log type:  text
+ opened on:  24 Dec 2026, 17:32:22
+
+. * cls clears the Results window; the manual does not say what appears in a log.
+. version 14
+
+. set more off
+
+. display "before cls"
+before cls
+
+. cls
+
+. display "after cls"
+after cls
+
+. capture noisily cls extra
+
+. display _rc
+0
+
+. capture noisily cls, extra
+
+. display _rc
+0
+
+. 
+end of do-file
+      name:  <unnamed>
+       log:  /Users/yaskepalhares/opendta/.claude/worktrees/agent-a7c489709d0248c7a/compat/stata/2011_cls.log
+  log type:  text
+ closed on:  24 Dec 2026, 17:32:22
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

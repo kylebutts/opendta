@@ -443,7 +443,8 @@ One tile per area of [Missing for 1.0](#missing-for-10): its size is the number 
 
 ## Phase 44: `cls` ✅
 
-- [x] `cls` clears the Results window in the graphical interface (also Ctrl+L, Edit > Clear Results) and the terminal in the console; open log files keep their text (`commands/uicmd.py`, `core/output.py`, `cli.py`, `gui/main_window.py`, `gui/panes.py` and `gui/window_layout.py`), with its help page and tests. Still `VERIFY` (case `2011`, waiting for its Stata log): that a log records only the command and that arguments give `r(198)`
+- [x] `cls` clears the Results window in the graphical interface (also Ctrl+L, Edit > Clear Results) and the terminal in the console; open log files keep their text (`commands/uicmd.py`, `core/output.py`, `cli.py`, `gui/main_window.py`, `gui/panes.py` and `gui/window_layout.py`), with its help page and tests.
+- Checked against the Stata 14 log: case `2011` (a log records the command and keeps its text; what follows `cls` is ignored). Still `VERIFY`: what the Results window shows right after `cls`, which batch mode cannot show
 
 ## Phase 45: BRR with Hadamard matrices of any order ✅
 

@@ -41,7 +41,7 @@ class Output:
         self._clear_listeners.append(fn)
 
     def clear(self) -> None:
-        """Clear the Results window (cls); log files and the console keep their text."""
+        """Clear the Results window or the terminal (cls); log files keep their text."""
         for fn in list(self._clear_listeners):
             fn()
 

@@ -18,15 +18,17 @@ _IMPORTERS = {".csv": "import delimited", ".txt": "import delimited", ".tsv": "i
 @rule(r"file (.+) not found")
 def _not_found(ctx: Ctx, m) -> Explanation:
     raw = m.group(1).strip('"')
-    if raw.startswith(("http://", "https://")):
+    if ctx.command == "webuse":
         return Explanation(
             L(f"OpenDTA could not download {raw}.",
               f"O OpenDTA não conseguiu baixar {raw}."),
             L("webuse downloads the dataset from the web, so the connection or the address may be "
               "the problem.",
               "O webuse baixa a base da internet, então o problema pode ser a conexão ou o endereço."),
-            L("check the internet connection and the address shown by \"webuse query\".",
-              "confira a conexão com a internet e o endereço mostrado por \"webuse query\"."),
+            L("check the internet connection, the name of the dataset and the address shown by "
+              "\"webuse query\".",
+              "confira a conexão com a internet, o nome da base e o endereço mostrado por "
+              "\"webuse query\"."),
             "sysuse")
     target = Path(raw).expanduser()
     where = target.parent if target.parent.is_absolute() else Path(os.getcwd()) / target.parent

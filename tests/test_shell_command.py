@@ -249,6 +249,36 @@ def test_install_windows_adds_folder_to_user_path():
     assert reg3.sets == [("Path", FakeWinreg.REG_EXPAND_SZ, folder)]
 
 
+@pytest.mark.parametrize("args, redirected, expected", [
+    (["--console"], [], ["CONIN$", "CONOUT$", "CONOUT$"]),
+    (["--console"], ["stdin"], ["stdin", "CONOUT$", "CONOUT$"]),
+    (["--console"], ["stdout"], ["CONIN$", "stdout", "CONOUT$"]),
+    (["-b", "do", "x.do"], ["stderr"], ["CONIN$", "CONOUT$", "stderr"]),
+    # the interface does not attach: closing the terminal would close it as well
+    ([], [], [None, None, None]),
+    (["x.do"], [], [None, None, None]),
+])
+def test_windows_launcher_attaches_to_the_terminal(monkeypatch, args, redirected, expected):
+    import ctypes
+    import importlib.util
+    path = Path(__file__).resolve().parents[1] / "packaging" / "launcher.py"
+    spec = importlib.util.spec_from_file_location("opendta_launcher", path)
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+    kernel32 = SimpleNamespace(AttachConsole=lambda pid: 1)
+    with monkeypatch.context() as m:
+        m.setattr(ctypes, "windll", SimpleNamespace(kernel32=kernel32), raising=False)
+        m.setattr(launcher, "open", lambda name, *a, **k: name, raising=False)
+        m.setattr(sys, "platform", "win32")
+        m.setattr(sys, "frozen", True, raising=False)
+        m.setattr(sys, "argv", ["opendta", *args])
+        for name in ("stdin", "stdout", "stderr"):
+            m.setattr(sys, name, name if name in redirected else None)
+        launcher._attach_windows_console()
+        streams = [sys.stdin, sys.stdout, sys.stderr]
+    assert streams == expected
+
+
 def test_gui_help_menu_installs_the_command(tmp_path, monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")

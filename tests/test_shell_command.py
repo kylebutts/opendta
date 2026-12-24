@@ -309,7 +309,8 @@ def test_gui_help_menu_installs_the_command(tmp_path, monkeypatch):
                if a.text() == "Install 'opendta' Command in PATH"]
         assert len(act) == 1
         act[0].trigger()
-        assert str(tmp_path / "bin/opendta") in shown[-1]
+        # on Windows the message shows the folder that was added to the user PATH
+        assert str(tmp_path / ("bin" if sys.platform == "win32" else "bin/opendta")) in shown[-1]
         i18n.set_language("pt")
         assert i18n.tr("Install 'opendta' Command in PATH") == \
             "Instalar o comando 'opendta' no PATH"

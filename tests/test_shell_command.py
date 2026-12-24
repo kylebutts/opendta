@@ -3,6 +3,9 @@
 import os
 import sys
 from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
+
+import pytest
 
 from opendta import shell_command
 
@@ -65,7 +68,45 @@ def test_source_install_writes_wrapper_without_console_script(tmp_path, monkeypa
     text = dest.read_text(encoding="utf-8")
     assert text.startswith("#!/bin/sh\nexec ")
     assert "'-m'" not in text and "-m opendta \"$@\"" in text
-    assert dest.stat().st_mode & 0o111
+    if os.name != "nt":          # Windows has no executable bit
+        assert dest.stat().st_mode & 0o111
+
+
+def test_console_script_already_in_the_folder_is_kept(tmp_path, monkeypatch):
+    # Python in /usr/local/bin: pip put the console script exactly where the link would go
+    (tmp_path / "python3").write_bytes(b"")
+    script = tmp_path / "opendta"
+    script.write_text("#!/usr/local/bin/python3\n")
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python3"))
+    res = shell_command.install_linux(system_bin=tmp_path, home=tmp_path / "home")
+    assert res.already and res.command == script
+    assert not script.is_symlink() and script.read_text() == "#!/usr/local/bin/python3\n"
+
+
+@pytest.mark.parametrize("frozen", [True, False])
+def test_a_file_that_is_not_ours_is_not_replaced(tmp_path, monkeypatch, frozen):
+    _freeze(monkeypatch, tmp_path / "app/python")
+    monkeypatch.setattr(sys, "frozen", frozen)
+    monkeypatch.setattr(shell_command, "_run_osascript_admin", lambda cmd: pytest.fail(cmd))
+    dest = tmp_path / "bin/opendta"
+    dest.parent.mkdir()
+    dest.write_bytes(b"someone else's program \xff\xfe")
+    with pytest.raises(shell_command.ShellCommandError, match="not created by OpenDTA"):
+        shell_command.install_macos(dest.parent)
+    assert dest.read_bytes() == b"someone else's program \xff\xfe"
+
+
+def test_an_older_link_or_wrapper_is_replaced(tmp_path, monkeypatch):
+    dest = tmp_path / "bin/opendta"
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "venv/bin/python"))
+    shell_command.install_macos(dest.parent)
+    assert dest.is_file() and not dest.is_symlink()
+    for exe in (tmp_path / "old/OpenDTA", tmp_path / "new/OpenDTA"):
+        _freeze(monkeypatch, exe)
+        assert not shell_command.install_macos(dest.parent).already
+        assert dest.is_symlink() and dest.resolve() == exe.resolve()
 
 
 def test_macos_asks_for_admin_when_not_writable(tmp_path, monkeypatch):
@@ -88,6 +129,33 @@ def test_macos_asks_for_admin_when_not_writable(tmp_path, monkeypatch):
     res = shell_command.install_macos(bin_dir)
     assert len(calls) == 1 and "mkdir -p" in calls[0] and "ln -s" in calls[0]
     assert (bin_dir / "opendta").is_symlink() and not res.already
+
+
+def test_macos_does_not_link_to_a_disk_image(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    # the temporary copy of App Translocation
+    _freeze(monkeypatch, tmp_path / "AppTranslocation/1A2B/d/OpenDTA.app/Contents/MacOS/OpenDTA")
+    with pytest.raises(shell_command.ShellCommandError, match="Applications folder"):
+        shell_command.install_macos(bin_dir)
+    # the mounted .dmg
+    _freeze(monkeypatch, tmp_path / "OpenDTA.app/Contents/MacOS/OpenDTA")
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(os, "ST_RDONLY", 1, raising=False)
+    monkeypatch.setattr(os, "statvfs", lambda path: SimpleNamespace(f_flag=1), raising=False)
+    with pytest.raises(shell_command.ShellCommandError, match="Applications folder"):
+        shell_command.install_macos(bin_dir)
+    assert not bin_dir.exists()
+
+
+def test_cancelled_password_prompt_has_a_clear_message(monkeypatch):
+    def run(args, **kwargs):
+        assert args[0] == "osascript"
+        return SimpleNamespace(returncode=1, stdout="",
+                               stderr="0:119: execution error: User canceled. (-128)\n")
+    monkeypatch.setattr(shell_command.subprocess, "run", run)
+    with pytest.raises(shell_command.ShellCommandError) as err:
+        shell_command._run_osascript_admin("true")
+    assert str(err.value) == "The administrator password prompt was cancelled."
 
 
 def test_admin_shell_command_wrapper_is_one_line(tmp_path):
@@ -118,6 +186,15 @@ def test_install_linux_falls_back_to_local_bin(tmp_path, monkeypatch):
     assert res.command == local / "opendta"
     assert (local / "opendta").resolve() == exe.resolve()
     assert not res.already and res.on_path
+
+
+def test_windows_wrapper_works_in_a_folder_with_accents(tmp_path, monkeypatch):
+    folder = tmp_path / "João"
+    folder.mkdir()
+    monkeypatch.setattr(sys, "executable", r"C:\Users\João\Python312\python.exe")
+    shell_command._windows_launcher(folder, frozen=False)
+    text = (folder / "opendta.cmd").read_bytes().decode("ascii")
+    assert text.splitlines() == ['@"%~dp0python.exe" -m opendta %*']
 
 
 def test_install_windows_adds_folder_to_user_path():
@@ -181,8 +258,37 @@ def test_install_windows_adds_folder_to_user_path():
     assert reg3.sets == [("Path", FakeWinreg.REG_EXPAND_SZ, folder)]
 
 
+@pytest.mark.parametrize("args, redirected, expected", [
+    (["--console"], [], ["CONIN$", "CONOUT$", "CONOUT$"]),
+    (["--console"], ["stdin"], ["stdin", "CONOUT$", "CONOUT$"]),
+    (["--console"], ["stdout"], ["CONIN$", "stdout", "CONOUT$"]),
+    (["-b", "do", "x.do"], ["stderr"], ["CONIN$", "CONOUT$", "stderr"]),
+    # the interface does not attach: closing the terminal would close it as well
+    ([], [], [None, None, None]),
+    (["x.do"], [], [None, None, None]),
+])
+def test_windows_launcher_attaches_to_the_terminal(monkeypatch, args, redirected, expected):
+    import ctypes
+    import importlib.util
+    path = Path(__file__).resolve().parents[1] / "packaging" / "launcher.py"
+    spec = importlib.util.spec_from_file_location("opendta_launcher", path)
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+    kernel32 = SimpleNamespace(AttachConsole=lambda pid: 1)
+    with monkeypatch.context() as m:
+        m.setattr(ctypes, "windll", SimpleNamespace(kernel32=kernel32), raising=False)
+        m.setattr(launcher, "open", lambda name, *a, **k: name, raising=False)
+        m.setattr(sys, "platform", "win32")
+        m.setattr(sys, "frozen", True, raising=False)
+        m.setattr(sys, "argv", ["opendta", *args])
+        for name in ("stdin", "stdout", "stderr"):
+            m.setattr(sys, name, name if name in redirected else None)
+        launcher._attach_windows_console()
+        streams = [sys.stdin, sys.stdout, sys.stderr]
+    assert streams == expected
+
+
 def test_gui_help_menu_installs_the_command(tmp_path, monkeypatch):
-    import pytest
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])  # noqa: F841

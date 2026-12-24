@@ -19,6 +19,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
+from . import i18n
+
 NAME = "opendta"
 MACOS_BIN = Path("/usr/local/bin")
 LINUX_BIN = Path("/usr/local/bin")
@@ -57,11 +59,25 @@ def _posix_payload() -> tuple[Path | None, str | None]:
 def _same_command(dest: Path, target: Path | None, wrapper: str | None) -> bool:
     try:
         if wrapper is None:
-            return dest.is_symlink() and dest.resolve() == target.resolve()
+            # also true when the console script itself is at dest (Python in /usr/local/bin):
+            # a link there would replace the script and point to itself
+            return dest.samefile(target)
         return (dest.is_file() and not dest.is_symlink()
-                and dest.read_text(encoding="utf-8") == wrapper)
+                and dest.read_text(encoding="utf-8", errors="replace") == wrapper)
     except OSError:
         return False
+
+
+def _replaceable(dest: Path) -> bool:
+    """A link or a wrapper from an earlier installation. Any other file (a console script
+    from pip, a script of the user's) is not ours to delete."""
+    if dest.is_symlink():
+        return True
+    try:
+        text = dest.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return text.startswith("#!/bin/sh\nexec ") and text.endswith(' -m opendta "$@"\n')
 
 
 def _install_file(dest: Path, target: Path | None, wrapper: str | None) -> None:
@@ -69,6 +85,12 @@ def _install_file(dest: Path, target: Path | None, wrapper: str | None) -> None:
         raise ShellCommandError(f"{dest} is a directory")
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_symlink() or dest.exists():
+        if not _replaceable(dest):
+            raise ShellCommandError(i18n.L(
+                f"{dest} already exists and was not created by OpenDTA. Rename or remove it "
+                "and try again.",
+                f"{dest} já existe e não foi criado pelo OpenDTA. Renomeie ou remova esse "
+                "arquivo e tente de novo."))
         dest.unlink()
     if wrapper is None:
         dest.symlink_to(target)
@@ -98,7 +120,10 @@ def _run_osascript_admin(shell_command: str) -> None:
         raise ShellCommandError(f"could not ask for administrator privileges: {exc}") from exc
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout).strip()
-        raise ShellCommandError(detail or "the administrator password prompt was cancelled")
+        if not detail or "(-128)" in detail:        # userCanceledErr, in any system language
+            detail = i18n.L("The administrator password prompt was cancelled.",
+                            "O pedido da senha de administrador foi cancelado.")
+        raise ShellCommandError(detail)
 
 
 def _dir_on_path(directory: Path) -> bool:
@@ -138,7 +163,22 @@ def _install_posix(bin_dir: Path, *, allow_admin: bool) -> InstallResult:
     return InstallResult(dest, bin_dir, already=already, on_path=_dir_on_path(bin_dir))
 
 
+def _on_disk_image(exe: Path) -> bool:
+    """Whether the .app was opened from the mounted .dmg (a read-only volume) or from the
+    temporary copy that macOS makes of a downloaded app (App Translocation). That path
+    disappears when the image is ejected or the app is closed."""
+    if "AppTranslocation" in exe.parts:
+        return True
+    return sys.platform == "darwin" and bool(os.statvfs(exe).f_flag & os.ST_RDONLY)
+
+
 def install_macos(bin_dir: Path | None = None) -> InstallResult:
+    if getattr(sys, "frozen", False) and _on_disk_image(Path(sys.executable)):
+        raise ShellCommandError(i18n.L(
+            "OpenDTA is running from the disk image or from a temporary copy. Move it to the "
+            "Applications folder, open it from there and try again.",
+            "O OpenDTA está sendo executado da imagem de disco ou de uma cópia temporária. "
+            "Mova-o para a pasta Aplicativos, abra-o de lá e tente de novo."))
     return _install_posix(bin_dir or MACOS_BIN, allow_admin=True)
 
 
@@ -189,8 +229,9 @@ def _windows_launcher(folder: PureWindowsPath, frozen: bool) -> None:
     folder_path = Path(str(folder))
     if (folder_path / "opendta.exe").exists() or (folder_path / "opendta.cmd").exists():
         return
-    python = str(PureWindowsPath(sys.executable))
-    wrapper = f'@"{python}" -m opendta %*\r\n'
+    # %~dp0 is the folder of the .cmd, the same as Python's: cmd does not read the file as
+    # UTF-8, so a folder with accents (C:\Users\João) cannot be written in it
+    wrapper = f'@"%~dp0{PureWindowsPath(sys.executable).name}" -m opendta %*\n'
     try:
         (folder_path / "opendta.cmd").write_text(wrapper, encoding="utf-8")
     except OSError as exc:

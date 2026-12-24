@@ -453,6 +453,13 @@ Um bloco por área de [Faltam para a 1.0](#faltam-para-a-10): o tamanho é o nú
 - [x] `mi estimate` com o `e()` do Stata: `e(b_mi)`, `e(V_mi)`, `e(rvi_mi)`, `e(pise_mi)`, `e(re_mi)`, os graus de liberdade e os resultados do comando que não variam entre as imputações; `e(b)` e `e(V)` só com `post`; variáveis de fator e pontos de corte na tabela como no próprio comando
 - Conferido com os logs do Stata 14: casos `2009`, `2010` e `2014`. Encontrado e corrigido no caminho: `test` depois de `mi estimate: regress` parava com um erro interno (desde a 0.14.2); `r(mean)` na sintaxe antiga do `cii` para proporções
 
+## Fase 47: pós-estimação após `regress` ✅
+
+- [x] `estat` após `regress` e `anova`: `szroeter`, `imtest` (com `white`), `esize` (eta e ômega ao quadrado, com intervalos da F não central) e, após `regress`, `archlm`, `bgodfrey` e `durbinalt`; `hettest` com `mtest()` e `fstat`; `vif` com variáveis de fator, na ordem do modelo, e a linha `intercept` do `uncentered`
+- [x] `predict` após `regress`: `dfbeta()`, `dfits`, `covratio`, `welsch`, `pr(a,b)`, `e(a,b)` e `ystar(a,b)`; as novas variáveis têm os rótulos do Stata; as estatísticas que o Stata recusa após erros-padrão robustos ou com pesos param com a mensagem dele
+- [x] O comando `dfbeta` e os gráficos `avplot`, `avplots`, `cprplot`, `acprplot` e `lvr2plot`
+- Conferido com os logs do Stata 14: casos `2015`, `2016` e `2017`, e os pontos de 27 gráficos. Código em `core/regdiag.py` e `estimation/regpost.py`. Encontrado e corrigido no caminho: `estat hettest, mtest` era ignorado sem mensagem; `estat hettest` e `estat ovtest` ignoravam os pesos da regressão; a linha de `c.x#i.g` na tabela da regressão é `g#c.x`; `predict, cooksd` cobre as observações fora da amostra da estimação. Ainda `VERIFY`: os últimos dígitos do `r()` no `estat imtest`, a spline do `mspline` e a ordem dos empates no `estat vif`
+
 ## Distribuição e documentação
 
 - [x] Licença MIT e avisos de licença dos componentes de terceiros
@@ -477,7 +484,7 @@ Comandos e opções do Stata 14 que o OpenDTA ainda não tem, por área. Todos s
 
 - **Manipulação de dados**: `icd9p` com a lista de procedimentos da ICD-9-CM.
 - **Modelos**: `ivprobit` e `ivtobit` por máxima verossimilhança com mais de um regressor endógeno; `asmprobit` e `asroprobit` com `altwise`, alternativas não balanceadas e outras estruturas de covariância; `exlogistic` com `terms()` e `saving()`, e `expoisson` com `saving()`; derivadas analíticas dos programas de `nl`, `nlsur` e `gmm`; `frontier` com `cm()` e `constraints()` juntos; `teffects` com outros modelos de desfecho e `predict`; `stteffects wra`.
-- **Pós-estimação após `regress`** ([R] regress postestimation): `estat archlm`, `bgodfrey`, `durbinalt`, `szroeter`, `imtest`, `vif` e `esize`; o comando `dfbeta`; `acprplot`, `avplot`, `avplots`, `cprplot` e `lvr2plot`; `predict` com `dfbeta()`, `dfits`, `covratio`, `welsch`, `pr(a,b)`, `e(a,b)` e `ystar(a,b)`.
+- **Pós-estimação após `regress`**: os testes de quebra estrutural `estat sbknown` e `estat sbsingle` ([R] regress postestimation time series).
 - **Dados em painel**: `xtunitroot` com `llc` e `ips` (precisam dos momentos tabelados dos artigos originais), `trend` no `ht`, `lags()` no `breitung` e as escolhas automáticas de defasagens do `kernel()`; `xtregar` com `lbi`; `xtabond` com `diffvars()`.
 - **Séries temporais**: `vec` com `bconstraints()`, `aconstraints()` e `sindicators()`, e os valores críticos de Osterwald-Lenum para as tendências diferentes de `constant` e `rconstant`; `svar` com `lrconstraints()`; `fcast compute` com `bs` e `bsp`, depois de modelos com variáveis exógenas e com defasagens não consecutivas; `arfima` com `mpl` e `smemory`; `ucm` com `constraints()`; `sspace` com `covstate()` e `covobserved()` diferentes de `diagonal`, restrições nas variâncias e estados com defasagens acima de um; `dfactor` com mais de um fator e autorregressões nos erros; `mgarch vcc`, `distribution(t)`, `het()`, `constraints()` e `vce(robust)`; `predict` com os estados, os componentes e `smethod()` e `estat` depois de `ucm`, `sspace` e `dfactor`; `predict` e `estat` depois de `mgarch`.
 - **Estatística multivariada**: `discrim` com `ties()`, `priors(matname)` e pesos, `estat correlations`, `estat grsummarize` e `estat manova`; `ca` e `mca` com pontos suplementares, `method(indicator)` e os outros subcomandos de `estat`; `mds` com `method(nonmetric)`, `loss()`, `transform()` e `addconstant`; `mdslong` com `s2d()`.

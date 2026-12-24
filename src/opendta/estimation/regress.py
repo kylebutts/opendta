@@ -308,6 +308,7 @@ def cmd_regress(s: "Session", args: str) -> None:
                  "mss": mss, "rss": rss, "r2_a": r2_a, "ll": ll, "ll_0": ll_0, "rank": rank,
                  "tss": tss, "anova_df_m": df_m}
     est.wtype = smp.wtype
+    est.wexp = smp.p.weight[1] if smp.p.weight else ""
     est.resid_df = df_r
     est.s2 = s2
     est.XtWXi_full = None

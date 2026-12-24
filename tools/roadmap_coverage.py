@@ -73,7 +73,7 @@ AREA_OF = {
     "preserve": "Data management", "restore": "Data management",
     "bootstrap": "Base statistics", "anova": "Base statistics", "oneway": "Base statistics",
     "mean": "Base statistics", "proportion": "Base statistics", "ratio": "Base statistics",
-    "total": "Base statistics", "estat": "Base statistics", "estimates": "Base statistics",
+    "total": "Base statistics", "estat": "Base statistics", "dfbeta": "Base statistics", "estimates": "Base statistics",
     "lincom": "Base statistics", "nlcom": "Base statistics", "test": "Base statistics",
     "testparm": "Base statistics", "predict": "Base statistics", "margins": "Base statistics",
     "lrtest": "Base statistics", "hausman": "Base statistics",

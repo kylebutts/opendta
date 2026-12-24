@@ -490,7 +490,7 @@ Ficam de fora da 1.0 de propósito, como limitações conhecidas: `import haver`
 
 ## Depois da 1.0
 
-O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem de prioridade. São melhorias em relação ao Stata para inquéritos populacionais de saúde e epidemiologia, mais as versões seguintes do Stata. A maioria não tem equivalente no Stata 14; por isso a referência é a literatura ou o R (`survey`), e não um log do Stata, e cada item diz como será validado. A estatística fica em `core/`, separada da sintaxe (veja [docs/next-steps.pt-BR.md](docs/next-steps.pt-BR.md)).
+O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem de prioridade. São melhorias em relação ao Stata para inquéritos populacionais de saúde e epidemiologia, mais alguns recursos das versões seguintes do Stata. A maioria não tem equivalente no Stata 14; por isso a referência é a literatura ou o R (`survey`), e não um log do Stata, e cada item diz como será validado. A estatística fica em `core/`, separada da sintaxe (veja [docs/next-steps.pt-BR.md](docs/next-steps.pt-BR.md)).
 
 **P0: amostras complexas e epidemiologia**
 
@@ -527,7 +527,7 @@ O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem 
 **P3: mais adiante**
 
 17. Estimação para pequenas áreas (modelos de área de Fay-Herriot).
-18. Os comandos e as mudanças de cada versão seguinte do Stata, uma de cada vez, até o Stata 19.
+18. Comandos e mudanças selecionados das versões seguintes do Stata, até o Stata 19. A cobertura é mais limitada que a do Stata 14, a única versão disponível ao projeto para testes: esses recursos seguem os manuais públicos e são conferidos com a literatura ou o R quando possível, e não com um log do Stata.
 19. Uma versão que roda no navegador (veja Longo prazo).
 
 ## Longo prazo
@@ -535,7 +535,7 @@ O que vem depois que todos os comandos do Stata 14 estiverem cobertos, em ordem 
 Para registro, a ordem depois da 1.0:
 
 1. Terminar todos os comandos da versão-alvo (os blocos de [docs/next-steps.pt-BR.md](docs/next-steps.pt-BR.md)) e lançar a 1.0. Nada de [Depois da 1.0](#depois-da-10) vem antes.
-2. As prioridades de [Depois da 1.0](#depois-da-10) e, em seguida, os comandos e as mudanças de cada versão seguinte do Stata, uma versão de cada vez, até o Stata 19.
+2. As prioridades de [Depois da 1.0](#depois-da-10) e, em seguida, comandos e mudanças selecionados das versões seguintes do Stata, com cobertura mais limitada (item 18).
 3. Uma versão que roda no navegador, sem instalar nada: o núcleo estatístico (Python, NumPy e SciPy) roda em WebAssembly pelo Pyodide. Ela aproveita a separação entre o núcleo estatístico e a camada Stata que os comandos novos já seguem.
 
 Fora do escopo: ler os arquivos `.gph` gravados pelo Stata, cujo formato não tem especificação pública ([política de desenvolvimento](docs/clean-room-policy.pt-BR.md)); o OpenDTA grava gráficos no seu próprio formato `.gph`.
